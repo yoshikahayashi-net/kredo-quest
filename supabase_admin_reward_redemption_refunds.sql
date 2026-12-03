@@ -139,7 +139,7 @@ $function$;
 revoke all on function public.kredo_admin_refund_reward_redemption(bigint, integer, text) from public, anon;
 grant execute on function public.kredo_admin_refund_reward_redemption(bigint, integer, text) to authenticated;
 
-create or replace function public.kredo_admin_recent_reward_redemptions_v2()
+create or replace function public.kredo_admin_list_redemptions_refund_state()
 returns table (
   redemption_id bigint,
   user_id uuid,
@@ -187,8 +187,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.kredo_admin_recent_reward_redemptions_v2() from public, anon;
-grant execute on function public.kredo_admin_recent_reward_redemptions_v2() to authenticated;
+revoke all on function public.kredo_admin_list_redemptions_refund_state() from public, anon;
+grant execute on function public.kredo_admin_list_redemptions_refund_state() to authenticated;
 
 create or replace function public.kredo_admin_recent_reward_refunds()
 returns table (
