@@ -407,7 +407,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:#78909c;font-siz
     const isCompleting = nextStatus === 'completed';
     const actionText = isCompleting ? '対応完了' : '未対応';
     const target = (item.display_name || item.user_email || '利用者') + ' の「' + (item.reward_name || '景品交換') + '」';
-    if(!window.confirm(target + ' の対応状況を「' + actionText + '」に変更します。\\n実行しますか？')) return;
+    if(!window.confirm(target + ' の対応状況を「' + actionText + '」に変更します。\n実行しますか？')) return;
     if(button) button.disabled = true;
     setStatus('redemptionStatus','対応状況を更新しています…','info');
     try{
