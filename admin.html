@@ -172,14 +172,44 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:#78909c;font-siz
       <div id="redemptionStatus" class="status" aria-live="polite"></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>交換日時</th><th>利用者</th><th>メールアドレス</th><th>景品</th><th>使用pt</th><th>交換後残高</th></tr></thead>
-          <tbody id="redemptionRows"><tr><td colspan="6" class="empty-row">読み込み中…</td></tr></tbody>
+          <thead><tr><th>交換日時</th><th>利用者</th><th>メールアドレス</th><th>景品</th><th>使用pt</th><th>返還済pt</th><th>返還可能pt</th><th>交換後残高</th><th>操作</th></tr></thead>
+          <tbody id="redemptionRows"><tr><td colspan="9" class="empty-row">読み込み中…</td></tr></tbody>
         </table>
       </div>
-      <p class="mini-note">直近200件を表示します。機能実装前の交換履歴は、端末内だけの記録だったため自動では復元できません。</p>
+      <p class="mini-note">直近200件を表示します。全額返還・一部返還のどちらも可能です。返還額は交換時に使ったポイントを上限とし、同じ交換への二重返還はできません。</p>
     </section>
 
-    <div class="security-note">この画面でのポイント付与はサーバー側で管理者権限を再確認し、履歴に記録します。ポイント還元の通知機能は別途実装予定です。</div>
+    <div id="refundPanel" class="grant-panel hidden">
+      <h3>景品交換ポイントを返還</h3>
+      <div id="refundTarget" class="grant-user"></div>
+      <div class="mini-note" id="refundSummary"></div>
+      <form id="refundForm">
+        <div class="grant-grid">
+          <div class="field"><label for="refundPoints">返還ポイント（1〜返還可能額）</label><input id="refundPoints" type="number" min="1" max="5000" step="1" required placeholder="例：100"></div>
+          <div class="field"><label for="refundReason">返還理由（必須）</label><input id="refundReason" type="text" maxlength="160" required placeholder="例：景品交換の誤操作"></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="refundAllPreset" class="btn secondary small">返還可能額を全額入力</button>
+          <button type="submit" class="btn" id="refundSubmit">内容を確認して返還</button>
+          <button type="button" id="cancelRefund" class="btn secondary">キャンセル</button>
+        </div>
+      </form>
+      <div id="refundStatus" class="status" aria-live="polite"></div>
+    </div>
+
+    <section class="card section-card" id="refundHistorySection">
+      <div class="section-head"><div><h2>ポイント返還履歴</h2><p>返還日時・対象交換・返還ポイント・理由・実行管理者を記録します。</p></div><button type="button" id="reloadRefundHistory" class="btn secondary small">履歴を更新</button></div>
+      <div id="refundHistoryStatus" class="status" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>返還日時</th><th>利用者</th><th>メールアドレス</th><th>交換ID</th><th>景品</th><th>返還pt</th><th>返還後残高</th><th>返還理由</th><th>実行管理者</th></tr></thead>
+          <tbody id="refundHistoryRows"><tr><td colspan="9" class="empty-row">読み込み中…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="mini-note">直近100件を表示します。</p>
+    </section>
+
+    <div class="security-note">ポイント付与・景品交換ポイントの返還は、サーバー側で管理者権限と返還上限を再確認し、操作理由と実行者を履歴に記録します。</div>
   </section>
 </main>
 <footer>抱月クレドクエスト 管理センター · Supabaseの管理者権限があるアカウントのみ利用できます。</footer>
@@ -195,6 +225,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:#78909c;font-siz
   let sessionUser = null;
   let memberRows = [];
   let selectedUser = null;
+  let selectedRedemption = null;
 
   if(window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY){
     client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -253,7 +284,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:#78909c;font-siz
     if(!allowed){ showGate('denied'); return; }
     showWorkbench();
     setStatus('globalStatus','管理者として認証済みです。操作内容はサーバー側でも権限確認されます。','success');
-    await Promise.allSettled([loadDashboard(),loadMembers(),loadHistory(),loadRedemptions()]);
+    await Promise.allSettled([loadDashboard(),loadMembers(),loadHistory(),loadRedemptions(),loadRefundHistory()]);
   }
   async function loadDashboard(){
     const {data,error} = await client.rpc('kredo_admin_dashboard');
@@ -368,10 +399,10 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:#78909c;font-siz
   }
   async function loadRedemptions(){
     setStatus('redemptionStatus','景品交換履歴を読み込み中…','info');
-    $('redemptionRows').innerHTML = '<tr><td colspan="6" class="empty-row">読み込み中…</td></tr>';
-    const {data,error} = await client.rpc('kredo_admin_recent_reward_redemptions');
+    $('redemptionRows').innerHTML = '<tr><td colspan="9" class="empty-row">読み込み中…</td></tr>';
+    const {data,error} = await client.rpc('kredo_admin_recent_reward_redemptions_v2');
     if(error){
-      $('redemptionRows').innerHTML = '<tr><td colspan="6" class="empty-row">景品交換履歴を取得できませんでした。</td></tr>';
+      $('redemptionRows').innerHTML = '<tr><td colspan="9" class="empty-row">景品交換履歴を取得できませんでした。</td></tr>';
       setStatus('redemptionStatus','取得に失敗しました：' + error.message,'error');
       return;
     }
@@ -379,7 +410,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:#78909c;font-siz
     const body = $('redemptionRows');
     body.replaceChildren();
     if(!rows.length){
-      body.innerHTML = '<tr><td colspan="6" class="empty-row">まだサーバーに記録された景品交換はありません。</td></tr>';
+      body.innerHTML = '<tr><td colspan="9" class="empty-row">まだサーバーに記録された景品交換はありません。</td></tr>';
       setStatus('redemptionStatus','景品交換履歴はまだありません。','info');
       return;
     }
@@ -390,10 +421,109 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:#78909c;font-siz
       addCell(tr,item.user_email || 'メールアドレスなし','email-cell');
       addCell(tr,item.reward_name || '景品名なし','name-cell');
       addCell(tr,'-' + fmtNumber(item.points_spent) + ' pt','audit-delta');
-      addCell(tr,fmtNumber(item.balance_after) + ' pt','points-cell');
+      addCell(tr,fmtNumber(item.points_refunded) + ' pt');
+      addCell(tr,fmtNumber(item.points_refundable) + ' pt','points-cell');
+      addCell(tr,fmtNumber(item.balance_after) + ' pt');
+      const actionCell = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small';
+      btn.textContent = Number(item.points_refundable) > 0 ? 'ポイント返還' : '返還済み';
+      btn.disabled = Number(item.points_refundable) <= 0;
+      btn.addEventListener('click',function(){ openRefundPanel(item); });
+      actionCell.appendChild(btn);
+      tr.appendChild(actionCell);
       body.appendChild(tr);
     });
-    setStatus('redemptionStatus','直近 ' + fmtNumber(rows.length) + ' 件を表示しています。','success');
+    setStatus('redemptionStatus','直近 ' + fmtNumber(rows.length) + ' 件を表示しています。返還可能な交換には「ポイント返還」ボタンが表示されます。','success');
+  }
+  function openRefundPanel(item){
+    selectedRedemption = item;
+    $('refundTarget').textContent = (item.display_name || '表示名未設定') + ' ｜ ' + (item.user_email || 'メールアドレスなし') + ' ｜ ' + (item.reward_name || '景品交換') + ' ｜ 交換ID #' + item.redemption_id;
+    $('refundSummary').textContent = '使用 ' + fmtNumber(item.points_spent) + ' pt ／ 返還済み ' + fmtNumber(item.points_refunded) + ' pt ／ 今回返還できる上限 ' + fmtNumber(item.points_refundable) + ' pt';
+    $('refundPoints').value = '';
+    $('refundPoints').max = String(Number(item.points_refundable) || 0);
+    $('refundReason').value = '';
+    setStatus('refundStatus','','info');
+    $('refundPanel').classList.remove('hidden');
+    $('refundPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+    $('refundPoints').focus();
+  }
+  function closeRefundPanel(){
+    selectedRedemption = null;
+    $('refundPanel').classList.add('hidden');
+    setStatus('refundStatus','','info');
+  }
+  async function submitRefund(event){
+    event.preventDefault();
+    if(!selectedRedemption){ setStatus('refundStatus','返還対象の交換履歴を選択してください。','error'); return; }
+    const points = Number($('refundPoints').value);
+    const reason = $('refundReason').value.trim();
+    const remaining = Number(selectedRedemption.points_refundable) || 0;
+    if(!Number.isInteger(points) || points < 1 || points > remaining){
+      setStatus('refundStatus','返還ポイントは1〜' + fmtNumber(remaining) + 'の整数で入力してください。','error');
+      return;
+    }
+    if(reason.length < 2 || reason.length > 160){
+      setStatus('refundStatus','返還理由は2〜160文字で入力してください。','error');
+      return;
+    }
+    const targetName = selectedRedemption.display_name || selectedRedemption.user_email || '選択した利用者';
+    const confirmText = targetName + ' の「' + (selectedRedemption.reward_name || '景品交換') + '」に ' + fmtNumber(points) + ' ptを返還します。\n交換ID：#' + selectedRedemption.redemption_id + '\n理由：' + reason + '\n\n実行しますか？';
+    if(!window.confirm(confirmText)) return;
+    $('refundSubmit').disabled = true;
+    setStatus('refundStatus','返還処理を実行しています…','info');
+    try{
+      const {data,error} = await client.rpc('kredo_admin_refund_reward_redemption',{
+        p_redemption_id:selectedRedemption.redemption_id,
+        p_points:points,
+        p_reason:reason
+      });
+      if(error) throw error;
+      const result = Array.isArray(data) ? data[0] : data;
+      const balance = result && result.balance_after != null ? result.balance_after : '';
+      setStatus('globalStatus','景品交換ポイントを ' + fmtNumber(points) + ' pt返還しました。返還履歴に記録済みです。','success');
+      await Promise.allSettled([loadDashboard(),loadMembers(),loadRedemptions(),loadRefundHistory()]);
+      closeRefundPanel();
+      if(balance !== '') setStatus('redemptionStatus','返還完了： +' + fmtNumber(points) + ' pt ／ 返還後の交換可能残高 ' + fmtNumber(balance) + ' pt','success');
+    }catch(error){
+      const message = error && error.message ? error.message : '不明なエラー';
+      setStatus('refundStatus','返還に失敗しました：' + message,'error');
+    }finally{
+      $('refundSubmit').disabled = false;
+    }
+  }
+  async function loadRefundHistory(){
+    setStatus('refundHistoryStatus','ポイント返還履歴を読み込み中…','info');
+    $('refundHistoryRows').innerHTML = '<tr><td colspan="9" class="empty-row">読み込み中…</td></tr>';
+    const {data,error} = await client.rpc('kredo_admin_recent_reward_refunds');
+    if(error){
+      $('refundHistoryRows').innerHTML = '<tr><td colspan="9" class="empty-row">ポイント返還履歴を取得できませんでした。</td></tr>';
+      setStatus('refundHistoryStatus','取得に失敗しました：' + error.message,'error');
+      return;
+    }
+    const rows = Array.isArray(data) ? data : [];
+    const body = $('refundHistoryRows');
+    body.replaceChildren();
+    if(!rows.length){
+      body.innerHTML = '<tr><td colspan="9" class="empty-row">まだ返還履歴はありません。</td></tr>';
+      setStatus('refundHistoryStatus','ポイント返還履歴はまだありません。','info');
+      return;
+    }
+    rows.forEach(function(item){
+      const tr = document.createElement('tr');
+      addCell(tr,fmtDateTime(item.created_at));
+      addCell(tr,item.display_name || '表示名未設定','name-cell');
+      addCell(tr,item.user_email || 'メールアドレスなし','email-cell');
+      addCell(tr,'#' + item.redemption_id);
+      addCell(tr,item.reward_name || '景品名なし','name-cell');
+      addCell(tr,'+' + fmtNumber(item.points_refunded) + ' pt','audit-delta');
+      addCell(tr,fmtNumber(item.balance_after) + ' pt','points-cell');
+      addCell(tr,item.reason || '—');
+      addCell(tr,item.admin_email || '管理者アカウント');
+      body.appendChild(tr);
+    });
+    setStatus('refundHistoryStatus','直近 ' + fmtNumber(rows.length) + ' 件を表示しています。','success');
   }
 
   async function submitGrant(event){
@@ -491,6 +621,10 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:#78909c;font-siz
   });
   $('reloadHistory').addEventListener('click',loadHistory);
   $('reloadRedemptions').addEventListener('click',loadRedemptions);
+  $('reloadRefundHistory').addEventListener('click',loadRefundHistory);
+  $('refundForm').addEventListener('submit',submitRefund);
+  $('refundAllPreset').addEventListener('click',function(){ if(selectedRedemption) $('refundPoints').value=String(selectedRedemption.points_refundable); });
+  $('cancelRefund').addEventListener('click',closeRefundPanel);
 
   async function boot(){
     if(!client){ showGate('setup','Supabaseクライアントを読み込めませんでした。インターネット接続を確認してください。'); return; }
