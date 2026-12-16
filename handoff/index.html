@@ -1750,8 +1750,8 @@ async function refreshPointBonusBanner(dateKey){
     banner.hidden=!isBonus;
     if(isBonus){
       banner.textContent=info.is_makeup_day
-        ?'🎉 本日はポイント2倍デー！（休業日の振替）クエスト獲得ポイントが2倍になります。'
-        :'🎉 毎週水曜日はポイント2倍デー！クエスト獲得ポイントが2倍になります。';
+        ?'🎉 本日はポイント2倍デー！（休業日の振替）クエスト・ログインボーナスが2倍になります。'
+        :'🎉 毎週水曜日はポイント2倍デー！クエスト・ログインボーナスが2倍になります。';
     }
   }catch(error){
     console.warn('Point bonus date check skipped:',error);
@@ -2164,7 +2164,7 @@ async function showResult(){
       ?'ゲストはポイント獲得の対象外です。'
       :(result.recorded
         ?(bonusApplied
-          ?'🎉 水曜ポイント2倍デー！ '+baseBreakdown+' → 2倍適用で '+earned+'pt！'
+          ?'🎉 ポイント2倍デー！ '+baseBreakdown+' → 2倍適用で '+earned+'pt！'
           :('今回：参加 10pt ＋ 正解 '+(correctCount*2)+'pt ＋ BOSS 5pt'))
         :'本日のクエストポイントはすでに保存されています。追加付与はありません。');
     show('result');
@@ -2475,9 +2475,18 @@ async function refreshServerPointBalance(){
 window.__refreshServerPointBalance=refreshServerPointBalance;
 function showDailyLoginBonusToast(fallback=''){
   const awarded=Boolean(window.__kredoDailyLoginBonusAwarded);
+  const points=Math.max(0,Number(window.__kredoDailyLoginBonusAwardedPoints)||2);
+  const bonusPoints=Math.max(points,Number(window.__kredoDailyLoginBonusTotalPoints)||points);
+  const multiplier=Math.max(1,Number(window.__kredoDailyLoginBonusMultiplier)||1);
   window.__kredoDailyLoginBonusAwarded=false;
-  if(awarded)showToast('🎁 ログインボーナス +2 pt！');
-  else if(fallback)showToast(fallback);
+  window.__kredoDailyLoginBonusAwardedPoints=0;
+  window.__kredoDailyLoginBonusTotalPoints=0;
+  window.__kredoDailyLoginBonusMultiplier=1;
+  if(awarded){
+    if(multiplier===2&&points<bonusPoints)showToast('🎉 ログインボーナス2倍適用！ +'+points+' pt追加（合計'+bonusPoints+' pt）');
+    else if(multiplier===2)showToast('🎉 ログインボーナスもポイント2倍！ +'+points+' pt！');
+    else showToast('🎁 ログインボーナス +'+points+' pt！');
+  }else if(fallback)showToast(fallback);
 }
 async function ensureProfileAfterLogin(){
   if(!supabaseClient||!currentUser||currentUser.demo)return null;
@@ -2497,7 +2506,12 @@ async function ensureProfileAfterLogin(){
       const {data:bonusData,error:bonusError}=await supabaseClient.rpc('kredo_claim_daily_login_bonus');
       if(bonusError)throw bonusError;
       const bonusResult=Array.isArray(bonusData)?bonusData[0]:bonusData;
-      if(bonusResult?.awarded)window.__kredoDailyLoginBonusAwarded=true;
+      if(bonusResult?.awarded){
+        window.__kredoDailyLoginBonusAwarded=true;
+        window.__kredoDailyLoginBonusAwardedPoints=Math.max(0,Number(bonusResult.points)||2);
+        window.__kredoDailyLoginBonusTotalPoints=Math.max(0,Number(bonusResult.bonus_points)||window.__kredoDailyLoginBonusAwardedPoints);
+        window.__kredoDailyLoginBonusMultiplier=Math.max(1,Number(bonusResult.bonus_multiplier)||1);
+      }
     }catch(bonusError){
       console.error('Daily login bonus claim failed:',bonusError);
     }
@@ -2615,7 +2629,11 @@ function pointHistoryKey(){return 'kredoPointHistory:'+(currentUser?.id||getLoca
     const questDetail=(isDoubleBonus?'ポイント2倍デー｜通常 '+basePoints+' pt → '+earnedPoints+' pt｜':'')+'正解 '+correct+' / '+Number(x.total_questions||0)+'問'+(x.boss_cleared?'・BOSSクリア':'');
     rows.push({id:'quiz-'+x.id,type:'earn',name:isDoubleBonus?'クエスト獲得（ポイント2倍デー）':'クエスト獲得',points:earnedPoints,detail:questDetail,timestamp:x.completed_at||x.quest_date,date:new Date(x.completed_at||x.quest_date+'T00:00:00').toLocaleString('ja-JP')});
   });
-  (loginBonusesResult.data||[]).forEach(x=>rows.push({id:'login-'+x.bonus_date,type:'earn',name:'ログインボーナス',points:Math.max(0,Number(x.points)||0),detail:'毎日のログインボーナス',timestamp:x.awarded_at||x.bonus_date,date:new Date(x.awarded_at||x.bonus_date+'T00:00:00').toLocaleString('ja-JP')}));
+  (loginBonusesResult.data||[]).forEach(x=>{
+    const loginPoints=Math.max(0,Number(x.points)||0);
+    const isDoubleLoginBonus=loginPoints===4;
+    rows.push({id:'login-'+x.bonus_date,type:'earn',name:isDoubleLoginBonus?'ログインボーナス（ポイント2倍デー）':'ログインボーナス',points:loginPoints,detail:isDoubleLoginBonus?'ポイント2倍デー｜通常 2 pt → 4 pt':'毎日のログインボーナス',timestamp:x.awarded_at||x.bonus_date,date:new Date(x.awarded_at||x.bonus_date+'T00:00:00').toLocaleString('ja-JP')});
+  });
   (adjustmentsResult.data||[]).forEach(x=>rows.push({id:'adjust-'+x.id,type:'earn',name:'ポイント調整',points:Math.max(0,Number(x.points_added)||0),detail:x.reason||'管理者によるポイント加算',timestamp:x.created_at,date:new Date(x.created_at).toLocaleString('ja-JP')}));
   (redemptionsResult.data||[]).forEach(x=>rows.push({id:'redeem-'+x.id,type:'spend',name:x.reward_name||'特典交換',points:Math.max(0,Number(x.points_spent)||0),detail:'特典交換',timestamp:x.redeemed_at,date:new Date(x.redeemed_at).toLocaleString('ja-JP')}));
   rows.sort((a,b)=>new Date(b.timestamp).getTime()-new Date(a.timestamp).getTime());return rows;
