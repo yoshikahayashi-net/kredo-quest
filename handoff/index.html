@@ -547,7 +547,7 @@ body{display:flex;justify-content:center}
   <section id="pointHistory" class="screen" style="background:#F4FBFD">
     <div class="topbar"><div class="brand"><span class="brand-mark">◎</span>抱月クレドクエスト</div><div class="menu" onclick="goHome()" style="cursor:pointer">✕</div></div>
     <div class="point-history-wrap">
-      <div class="faq-hero"><div class="faq-kicker">POINT HISTORY</div><div class="faq-title">ポイント履歴</div><div class="faq-sub">獲得したポイントと、交換に使ったポイントを確認できます。</div></div>
+      <div class="faq-hero"><div class="faq-kicker">POINT HISTORY</div><div class="faq-title">ポイント履歴</div><div class="faq-sub">クエスト・ログインボーナスなどで獲得したポイントと、交換に使ったポイントを確認できます。</div></div>
       <div class="point-history-balance"><div><small>利用可能ポイント</small><strong id="historySpendablePoints">0 pt</strong></div></div>
       <div id="pointHistoryList" class="point-history-list"></div>
       <div class="faq-footer"><button class="faq-back" onclick="goHome()">⌂ ホームへ戻る</button></div>
@@ -2599,14 +2599,23 @@ const ROOM_TAB_META={theme:{title:'家具・テーマ'},wall:{title:'壁紙'},fl
 function pointHistoryKey(){return 'kredoPointHistory:'+(currentUser?.id||getLocalAccount()?.id||'guest')}function loadPointHistory(){try{const x=JSON.parse(localStorage.getItem(pointHistoryKey())||'[]');return Array.isArray(x)?x:[]}catch(e){return[]}}function savePointHistory(h){localStorage.setItem(pointHistoryKey(),JSON.stringify(h.slice(-100)))}function addPointHistory(type,name,points,detail,key){const h=loadPointHistory();if(key&&h.some(x=>x.key===key))return;h.push({type,name,points:Number(points||0),detail:detail||'',date:new Date().toLocaleString('ja-JP'),key:key||''});savePointHistory(h)}async function fetchServerPointHistory(){
   if(!isAuthenticatedPlayer()||!supabaseClient)return [];
   const uid=currentUser.id;
-  const [attemptsResult,redemptionsResult,adjustmentsResult]=await Promise.all([
+  const [attemptsResult,redemptionsResult,adjustmentsResult,loginBonusesResult]=await Promise.all([
     supabaseClient.from('quiz_attempts').select('id,quest_date,correct_count,total_questions,boss_cleared,points,completed_at').eq('user_id',uid).order('completed_at',{ascending:false}),
     supabaseClient.from('kredo_reward_redemptions').select('id,reward_name,points_spent,redeemed_at').eq('user_id',uid).order('redeemed_at',{ascending:false}),
-    supabaseClient.from('kredo_admin_point_adjustments').select('id,points_added,reason,created_at').eq('user_id',uid).order('created_at',{ascending:false})
+    supabaseClient.from('kredo_admin_point_adjustments').select('id,points_added,reason,created_at').eq('user_id',uid).order('created_at',{ascending:false}),
+    supabaseClient.rpc('kredo_user_daily_login_bonus_history')
   ]);
-  if(attemptsResult.error)throw attemptsResult.error;if(redemptionsResult.error)throw redemptionsResult.error;if(adjustmentsResult.error)throw adjustmentsResult.error;
+  if(attemptsResult.error)throw attemptsResult.error;if(redemptionsResult.error)throw redemptionsResult.error;if(adjustmentsResult.error)throw adjustmentsResult.error;if(loginBonusesResult.error)throw loginBonusesResult.error;
   const rows=[];
-  (attemptsResult.data||[]).forEach(x=>rows.push({id:'quiz-'+x.id,type:'earn',name:'クエスト獲得',points:Math.max(0,Number(x.points)||0),detail:'正解 '+Number(x.correct_count||0)+' / '+Number(x.total_questions||0)+'問'+(x.boss_cleared?'・BOSSクリア':''),timestamp:x.completed_at||x.quest_date,date:new Date(x.completed_at||x.quest_date+'T00:00:00').toLocaleString('ja-JP')}));
+  (attemptsResult.data||[]).forEach(x=>{
+    const correct=Number(x.correct_count)||0;
+    const basePoints=10+(correct*2)+(x.boss_cleared?5:0);
+    const earnedPoints=Math.max(0,Number(x.points)||0);
+    const isDoubleBonus=basePoints>0&&earnedPoints===basePoints*2;
+    const questDetail=(isDoubleBonus?'水曜ポイント2倍デー｜通常 '+basePoints+' pt → '+earnedPoints+' pt｜':'')+'正解 '+correct+' / '+Number(x.total_questions||0)+'問'+(x.boss_cleared?'・BOSSクリア':'');
+    rows.push({id:'quiz-'+x.id,type:'earn',name:isDoubleBonus?'クエスト獲得（ポイント2倍デー）':'クエスト獲得',points:earnedPoints,detail:questDetail,timestamp:x.completed_at||x.quest_date,date:new Date(x.completed_at||x.quest_date+'T00:00:00').toLocaleString('ja-JP')});
+  });
+  (loginBonusesResult.data||[]).forEach(x=>rows.push({id:'login-'+x.bonus_date,type:'earn',name:'ログインボーナス',points:Math.max(0,Number(x.points)||0),detail:'毎日のログインボーナス',timestamp:x.awarded_at||x.bonus_date,date:new Date(x.awarded_at||x.bonus_date+'T00:00:00').toLocaleString('ja-JP')}));
   (adjustmentsResult.data||[]).forEach(x=>rows.push({id:'adjust-'+x.id,type:'earn',name:'ポイント調整',points:Math.max(0,Number(x.points_added)||0),detail:x.reason||'管理者によるポイント加算',timestamp:x.created_at,date:new Date(x.created_at).toLocaleString('ja-JP')}));
   (redemptionsResult.data||[]).forEach(x=>rows.push({id:'redeem-'+x.id,type:'spend',name:x.reward_name||'特典交換',points:Math.max(0,Number(x.points_spent)||0),detail:'特典交換',timestamp:x.redeemed_at,date:new Date(x.redeemed_at).toLocaleString('ja-JP')}));
   rows.sort((a,b)=>new Date(b.timestamp).getTime()-new Date(a.timestamp).getTime());return rows;
