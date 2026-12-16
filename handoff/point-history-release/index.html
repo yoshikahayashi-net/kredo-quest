@@ -2642,7 +2642,7 @@ function pointHistoryKey(){return 'kredoPointHistory:'+(currentUser?.id||getLoca
     const basePoints=10+(correct*2)+(x.boss_cleared?5:0);
     const earnedPoints=Math.max(0,Number(x.points)||0);
     const isDoubleBonus=basePoints>0&&earnedPoints===basePoints*2;
-    const questDetail=(isDoubleBonus?'水曜ポイント2倍デー｜通常 '+basePoints+' pt → '+earnedPoints+' pt｜':'')+'正解 '+correct+' / '+Number(x.total_questions||0)+'問'+(x.boss_cleared?'・BOSSクリア':'');
+    const questDetail=(isDoubleBonus?'ポイント2倍デー｜通常 '+basePoints+' pt → '+earnedPoints+' pt｜':'')+'正解 '+correct+' / '+Number(x.total_questions||0)+'問'+(x.boss_cleared?'・BOSSクリア':'');
     rows.push({id:'quiz-'+x.id,type:'earn',name:isDoubleBonus?'クエスト獲得（ポイント2倍デー）':'クエスト獲得',points:earnedPoints,detail:questDetail,timestamp:x.completed_at||x.quest_date,date:new Date(x.completed_at||x.quest_date+'T00:00:00').toLocaleString('ja-JP')});
   });
   (loginBonusesResult.data||[]).forEach(x=>rows.push({id:'login-'+x.bonus_date,type:'earn',name:'ログインボーナス',points:Math.max(0,Number(x.points)||0),detail:'毎日のログインボーナス',timestamp:x.awarded_at||x.bonus_date,date:new Date(x.awarded_at||x.bonus_date+'T00:00:00').toLocaleString('ja-JP')}));
