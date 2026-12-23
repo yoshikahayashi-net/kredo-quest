@@ -268,7 +268,7 @@ $function$;
 revoke all on function public.kredo_submit_quiz_idea(uuid,text,text,text,text[],smallint) from public, anon;
 grant execute on function public.kredo_submit_quiz_idea(uuid,text,text,text,text[],smallint) to authenticated;
 
--- 審査担当者のみが一覧を取得できる。
+-- 管理者または審査担当者が一覧を取得できる。
 create or replace function public.kredo_quiz_reviewer_list_submissions(
   p_status text default null
 )
@@ -303,7 +303,7 @@ begin
   end if;
 
   return query
-    select s.id, s.user_id, coalesce(p.display_name, 'プレイヤー'),
+    select s.id, s.user_id, coalesce(p.display_name, 'プレイヤー')::text,
            u.email::text, s.credo_item, s.question, s.answer_explanation,
            s.choices, s.correct_option, s.status, s.review_comment,
            s.points_awarded, s.created_at, s.reviewed_at
