@@ -342,6 +342,8 @@
           showMessage('ポイントが足りません',currentText + '<br>交換には <strong>' + reward.cost.toLocaleString('ja-JP') + ' pt</strong> 必要です。<br>ポイントを貯めてから、もう一度お試しください。');
         }else if(message.includes('login_required') || message.includes('JWT')){
           showMessage('ログインの有効期限が切れました','もう一度ログインしてから交換してください。',function(){if(typeof openAccount === 'function') openAccount();});
+        }else if(message.includes('monthly_redemption_limit_reached')){
+          showMessage('今月の交換上限に達しました','今月の景品交換は2回までです。<br>全額返金された交換は回数に含まれません。<br>ポイントは消費されていません。');
         }else if(message.includes('reward_not_available')){
           showMessage('交換できませんでした','この景品は現在交換できません。画面を再読み込みしてください。');
         }else{
