@@ -164,7 +164,7 @@
         successMessage='この投稿はすでに受け付けられています。ポイントの二重付与はありません。';
       }else{
         var earned=Number(result&&result.points_awarded)||2;
-        successMessage='クイズを投稿しました！ +'+earned+' pt を付与しました。'+(allChoices?'（4択完成 +1pt を含みます）':'')+'\\nマイページから審査状況を確認できます。';
+        successMessage='クイズを投稿しました！ +'+earned+' pt を付与しました。'+(allChoices?'（4択完成 +1pt を含みます）':'')+'\nマイページから審査状況を確認できます。';
       }
       byId('quizSubmissionForm').reset();
       pendingSubmissionKey=null;
@@ -172,10 +172,10 @@
       try{
         await loadMyQuizSubmissions();
       }catch(historyError){
-        setMessage(successMessage+'\\n投稿は受け付け済みですが、履歴の再読み込みに失敗しました。マイページから再読み込みしてください。','success');
+        setMessage(successMessage+'\n投稿は受け付け済みですが、履歴の再読み込みに失敗しました。マイページから再読み込みしてください。','success');
       }
     }catch(error){
-      setMessage('投稿できませんでした：'+(error.message||'通信エラー')+'\\n入力内容は残しています。再送信できます。','error');
+      setMessage('投稿できませんでした：'+(error.message||'通信エラー')+'\n入力内容は残しています。再送信できます。','error');
     }finally{
       button.disabled=false;
     }
