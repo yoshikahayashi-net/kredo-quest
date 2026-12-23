@@ -53,6 +53,9 @@ create index if not exists kredo_quiz_submissions_user_created_idx
 create index if not exists kredo_quiz_submissions_status_created_idx
   on public.kredo_quiz_submissions(status, created_at desc);
 
+create index if not exists kredo_quiz_submissions_reviewed_by_idx
+  on public.kredo_quiz_submissions(reviewed_by);
+
 alter table public.kredo_quiz_submissions enable row level security;
 drop policy if exists kredo_quiz_submissions_select_own on public.kredo_quiz_submissions;
 create policy kredo_quiz_submissions_select_own
