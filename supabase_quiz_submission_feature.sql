@@ -304,7 +304,7 @@ begin
 
   return query
     select s.id, s.user_id, coalesce(p.display_name, 'プレイヤー'),
-           u.email, s.credo_item, s.question, s.answer_explanation,
+           u.email::text, s.credo_item, s.question, s.answer_explanation,
            s.choices, s.correct_option, s.status, s.review_comment,
            s.points_awarded, s.created_at, s.reviewed_at
     from public.kredo_quiz_submissions s
