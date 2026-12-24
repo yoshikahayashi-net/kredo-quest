@@ -27,6 +27,28 @@ comment on column private.employees.employee_no is
 comment on column private.employees.full_name is
   'Employee legal/full name. Never expose this table directly through the browser Data API.';
 
+-- The company employee number is immutable once an employee record exists.
+create or replace function private.reject_employee_no_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if new.employee_no is distinct from old.employee_no then
+    raise exception 'employee_no is immutable and cannot be changed';
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function private.reject_employee_no_change() from public, anon, authenticated;
+grant execute on function private.reject_employee_no_change() to service_role;
+
+drop trigger if exists employees_employee_no_immutable on private.employees;
+create trigger employees_employee_no_immutable
+before update of employee_no on private.employees
+for each row execute function private.reject_employee_no_change();
+
 create table if not exists private.employee_master_admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
   role text not null check (role in ('super_admin', 'employee_admin', 'link_approver')),
