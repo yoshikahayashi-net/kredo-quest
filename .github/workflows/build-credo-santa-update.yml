@@ -1,0 +1,32 @@
+name: Build Credo Santa update ZIP
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build ZIP
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp handoff/credo-santa-package/index.html dist/index.html
+          cp handoff/credo-santa-package/badge-collection.js dist/badge-collection.js
+          cp handoff/credo-santa-package/README.txt dist/README.txt
+          cd dist
+          zip -9 -r ../credo-santa-complete-update.zip .
+      - name: Upload update ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: credo-santa-complete-update
+          path: credo-santa-complete-update.zip
+          if-no-files-found: error
+          retention-days: 7
