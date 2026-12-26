@@ -1715,6 +1715,9 @@ async function refreshPointBonusBanner(dateKey){
     console.warn('Point bonus date check skipped:',error);
   }
 }
+function getJapanDateKey(){
+  return new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
+}
 function buildDailyQuest(){
   const key=getJapanDateKey();
   dailyQuestKey=key;
