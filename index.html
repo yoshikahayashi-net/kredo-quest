@@ -1694,27 +1694,6 @@ function syncAccountUI(){const local=getLocalAccount();const name=currentUser?.u
 
 function goHome(){show('home')}
 
-// 日替わりクエスト：日付を種にするので、同じ日は同じ問題セットになり、翌日に自動で入れ替わる。
-function dateSeed(dateString){let h=2166136261;for(let i=0;i<dateString.length;i++){h^=dateString.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-function seededRandom(seed){return function(){seed+=0x6D2B79F5;let t=seed;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
-function seededShuffle(arr,seed){const copy=arr.slice();const rand=seededRandom(seed);for(let i=copy.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}return copy}
-// 日付表示は日本時間で統一。出題セット自体はサーバーRPCが決定する。
-function getJapanDateKey(){
-  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-  const part=name=>parts.find(x=>x.type===name)?.value||'';
-  return part('year')+'-'+part('month')+'-'+part('day');
-}
-function updateDailyQuestMeta(dateKey){
-  const meta=document.getElementById('dailyQuestMeta');
-  if(meta)meta.textContent=`TODAY'S QUEST｜全6問（通常5問＋BOSS）｜${dateKey}`;
-}
-function buildDailyQuest(){
-  const key=getJapanDateKey();
-  dailyQuestKey=key;
-  updateDailyQuestMeta(key);
-  refreshPointBonusBanner(key);
-  return questQuestions;
-}
 async function refreshPointBonusBanner(dateKey){
   const banner=document.getElementById('pointBonusBanner');
   if(!banner)return;
@@ -1736,15 +1715,9 @@ async function refreshPointBonusBanner(dateKey){
   }
 }
 function buildDailyQuest(){
-  const today=new Date();
-  const key=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
-  const selectedIndices=getQuestIndicesForDate(key,isAuthenticatedPlayer());
-  questQuestions=selectedIndices.map(index=>questions[index]).filter(Boolean);
+  const key=getJapanDateKey();
   dailyQuestKey=key;
-  const normalCount=questQuestions.length;
-  const total=normalCount+1;
-  const meta=document.getElementById('dailyQuestMeta');
-  if(meta)meta.textContent=`TODAY'S QUEST｜全${total}問（通常${normalCount}問＋BOSS）｜${key}`;
+  updateDailyQuestMeta(key);
   refreshPointBonusBanner(key);
   return questQuestions;
 }
@@ -1763,7 +1736,7 @@ function buildBalancedQuestOptionOrders(indices,selectedQuestions){
 function normalizeQuestSession(payload){
   if(!payload||!Array.isArray(payload.question_indices)||payload.question_indices.length!==5)throw new Error('クエスト進捗データが不正です');
   const sessionDate=String(payload.quest_date||dailyQuestKey||'');
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(sessionDate))throw new Error('日本時間の日付を確認できませんでした');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate))throw new Error('日本時間の日付を確認できませんでした');
   dailyQuestKey=sessionDate;
   updateDailyQuestMeta(sessionDate);
   const indices=payload.question_indices.map(Number);
@@ -1782,7 +1755,8 @@ function normalizeQuestSession(payload){
     boss_attempts:Math.max(0,Number(payload.boss_attempts)||0),
     last_boss_option:payload.last_boss_option===null||payload.last_boss_option===undefined?null:Number(payload.last_boss_option),
     points_awarded:Math.max(0,Number(payload.points_awarded)||0),
-    guest_practice_complete:Boolean(payload.guest_practice_complete)
+    guest_practice_complete:Boolean(payload.guest_practice_complete),
+    guest_practice_version:Math.max(0,Number(payload.guest_practice_version)||0)
   };
   const optionLayout=buildBalancedQuestOptionOrders(indices,selected);
   questOptionOrders=optionLayout.questionOrders;
