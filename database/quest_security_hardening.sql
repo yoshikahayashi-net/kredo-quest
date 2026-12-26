@@ -1,7 +1,8 @@
 -- REVIEW DRAFT ONLY.
 -- This SQL is paired with index.html changes on branch fix/quest-security-localization-20261226.
 -- Do not apply to the shared production Supabase project until tested on an isolated schema/database.
--- It replaces the client-supplied date/question-index API with server-owned JST daily selection.
+-- It makes server-side JST date/question selection authoritative while retaining a safe
+-- compatibility overload for older clients that still send date/question-index arguments.
 
 CREATE SCHEMA IF NOT EXISTS private;
 
@@ -176,7 +177,8 @@ $function$;
 REVOKE ALL ON FUNCTION public.kredo_get_daily_quest_question_indices() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.kredo_get_daily_quest_question_indices() TO anon, authenticated;
 
-DROP FUNCTION IF EXISTS public.kredo_start_or_resume_quest(date, integer[]);
+-- The existing date/indices signature is replaced below with a compatibility wrapper.
+-- It deliberately ignores client-supplied values and delegates to the server-owned function.
 
 CREATE OR REPLACE FUNCTION public.kredo_start_or_resume_quest()
 RETURNS jsonb
@@ -245,6 +247,25 @@ $function$;
 REVOKE ALL ON FUNCTION public.kredo_start_or_resume_quest() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.kredo_start_or_resume_quest() TO authenticated;
 
+-- Backward-compatible endpoint for already-open production pages / stale browser caches.
+-- Client-supplied date and question indices are intentionally ignored.
+CREATE OR REPLACE FUNCTION public.kredo_start_or_resume_quest(
+  p_quest_date date,
+  p_question_indices integer[]
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  RETURN public.kredo_start_or_resume_quest();
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.kredo_start_or_resume_quest(date, integer[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.kredo_start_or_resume_quest(date, integer[]) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.kredo_submit_quest_answer(p_quest_date date, p_question_number integer, p_selected_option integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -303,7 +324,7 @@ begin
 
   return public.kredo_quest_session_payload(v_user_id, p_quest_date);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.kredo_advance_quest_session(p_quest_date date, p_question_number integer)
@@ -340,7 +361,7 @@ BEGIN
 
   RETURN public.kredo_quest_session_payload(v_user_id, p_quest_date);
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.kredo_submit_quest_boss_answer(p_quest_date date, p_selected_option integer)
@@ -383,7 +404,7 @@ BEGIN
 
   RETURN public.kredo_quest_session_payload(v_user_id, p_quest_date);
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.kredo_complete_quest_session(p_quest_date date)
@@ -514,7 +535,7 @@ begin
     'boss_cleared', true, 'status', 'completed'
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.kredo_quest_session_payload(p_user_id uuid, p_quest_date date)
@@ -539,7 +560,7 @@ AS $function$
   )
   FROM public.kredo_quest_sessions s
   WHERE s.user_id = p_user_id AND s.quest_date = p_quest_date;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.kredo_monthly_leaderboard()
@@ -569,6 +590,7 @@ AS $function$
     FROM private.kredo_daily_login_bonuses AS lb
     CROSS JOIN bounds AS b
     WHERE lb.bonus_date >= b.month_start
+      AND lb.bonus_date <= (timezone('Asia/Tokyo', now()))::date
       AND lb.bonus_date < (b.month_start + interval '1 month')::date
 
     UNION ALL
@@ -599,7 +621,7 @@ AS $function$
   JOIN public.profiles AS p ON p.id = t.user_id
   ORDER BY t.monthly_points DESC, coalesce(p.display_name, '') ASC, t.user_id
   LIMIT 50;
-$function$
+$function$;
 
 
 
