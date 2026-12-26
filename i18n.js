@@ -297,6 +297,7 @@ const DYNAMIC_UI = {
   }
 };
 
+const sourceDocumentTitle=document.title;
 function lang(){return localStorage.getItem('kredoLanguage')||'ja'}
 function trText(v,l){const m=UI[l]||{};const d=DYNAMIC_UI[l]||{};if(Object.prototype.hasOwnProperty.call(m,v))return m[v];if(Object.prototype.hasOwnProperty.call(d,v))return d[v];return v}
 function trDynamic(value,l){let result=String(value==null?'':value);const map={...(UI[l]||{}),...(DYNAMIC_UI[l]||{})};Object.keys(map).sort((a,b)=>b.length-a.length).forEach(key=>{if(key)result=result.split(key).join(map[key])});return result}
@@ -325,6 +326,7 @@ function replaceTextNodes(root,l){
 function applyStaticUI(){
   const l=lang();
   replaceTextNodes(document.body,l);
+  document.title=trDynamic(sourceDocumentTitle,l);
   const current=document.getElementById('languageMenuCurrent');
   if(current)current.textContent=l==='en'?'English':l==='vi'?'Tiếng Việt':'日本語';
 }
