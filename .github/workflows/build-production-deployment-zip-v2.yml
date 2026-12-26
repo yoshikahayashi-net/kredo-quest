@@ -82,18 +82,18 @@ jobs:
               if result.returncode == 1 and rel == "index.html":
                   text = merged.decode("utf-8", "replace")
                   pattern = re.compile(
-                      r"<<<<<<< PRODUCTION\\n.*?\\n=======\\n.*?\\n>>>>>>> DEVELOPMENT",
+                      r"<<<<<<< PRODUCTION\n.*?\n=======\n.*?\n>>>>>>> DEVELOPMENT",
                       re.S
                   )
                   matches = list(pattern.finditer(text))
                   if len(matches) == 1:
                       merged_block = (
-                          '<script src="./badge-collection.js?v=20261226-1" defer></script>\\n'
+                          '<script src="./badge-collection.js?v=20261226-1" defer></script>\n'
                           '<script src="./quiz-submissions.js?v=20261226-1" defer></script>'
                       )
                       text = pattern.sub(merged_block, text, count=1)
                       merged = text.encode("utf-8")
-                      if any(marker in merged for marker in (b"<<<<<<< ", b"=======\\n", b">>>>>>> ")):
+                      if any(marker in merged for marker in (b"<<<<<<< ", b"=======\n", b">>>>>>> ")):
                           raise SystemExit("Unresolved conflict markers remain in index.html")
                       print("RESOLVED index.html cache-reference conflict; retained both production scripts with refreshed cache versions")
                   else:
@@ -108,7 +108,7 @@ jobs:
                   for i in markers:
                       lo, hi = max(0, i - 4), min(len(conflict_lines), i + 5)
                       print(f"CONFLICT_CONTEXT lines {lo+1}-{hi}:")
-                      print("\\n".join(conflict_lines[lo:hi]))
+                      print("\n".join(conflict_lines[lo:hi]))
                   print(f"TOTAL_CONFLICT_MARKERS: {len(markers)}")
                   raise SystemExit(1)
               if b"<<<<<<< " in merged or b">>>>>>> " in merged:
