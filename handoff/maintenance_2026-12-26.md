@@ -89,3 +89,28 @@
 - SQLテキスト構造：関数定義11組／終端11組、未閉鎖なし。トランザクション開始・事前検査・COMMIT・PostgRESTスキーマ再読み込み通知あり。
 - GitHub ActionsのCI／PRチェック結果はこのブランチに存在しない（自動テスト未実施）。
 - 本番 `hogetsu-kogyo/kredo-quest` の `index.html` SHAは点検開始時と同一。Supabaseマイグレーション履歴は20件のままで、Supabaseブランチは0件。
+
+
+---
+
+## 追加確認（12/26 後半・再検証結果）
+
+### PostgreSQL実行検証
+- 開発ブランチに `tests/sql/bootstrap.sql` と `tests/sql/assertions.sql` を追加。
+- `.github/workflows/validate-quest-security-sql.yml` を追加し、GitHub Actionsの使い捨て PostgreSQL 17 コンテナで実行。
+- 実行順：テスト専用スキーマ・匿名データ作成 → `database/quest_security_hardening.sql` 全体適用 → 動作アサーション。
+- GitHub Actions Run ID: `51901462453`。結果：**success**。
+- 具体的にPASSした項目：日替わり5問のユニーク性／前日との重複回避／5テーマ・正解位置バランス、日替わりセットの保存、当日サーバー日付での開始、5問回答、BOSS回答、クエスト完了、ポイント加算、重複完了による二重加算防止、旧RPC引数互換、4つの日付ガード、プロフィール本人行限定、匿名プロフィールSELECT拒否、RPC実行権限、月間ランキングのuser_id秘匿。
+- SQLはテスト用の最小Supabase互換スキーマでPostgreSQL 17実行に成功。**実際の共有Supabaseには未適用**。本番DBの完全複製ではないため、実DB特有の依存関係・運用データの検証は別途必要。
+
+### Chromiumブラウザ検証
+- スマートフォン想定の390×844表示で、Chromiumの実ブラウザ操作テストを追加。
+- 開発ブランチ上に `tests/browser/mock-supabase.js`、`server.js`、`smoke.js` と `.github/workflows/browser-smoke.yml` を追加。
+- テスト対象：ホーム表示、ゲスト導線、日替わり問題RPC呼び出し、5問の回答／次へ遷移、BOSS回答、ゲスト結果、ホーム復帰、JavaScript実行時エラー。
+- Supabase応答はテスト専用モック。実ユーザー・実ポイント・共有DBは変更しない。
+- Run ID `51901624555` は開始後の実行結果を確認中（本記録更新時点）。
+
+### 変更境界
+- 今回のCI用SQL検証はGitHub Actionsの使い捨てPostgreSQLを使用。Supabaseブランチ作成・有料サービス追加なし。
+- 開発ブランチのみ更新。本番リポジトリ・本番Pages・共有Supabaseは変更なし。
+- 本番反映用ZIPは依頼どおり作成保留（本番反映時に作成）。
