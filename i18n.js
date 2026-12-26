@@ -227,7 +227,22 @@ const DYNAMIC_UI = {
     '投稿できませんでした：':'Could not submit: ','入力内容は残しています。再送信できます。':'Your entries have been kept. You can submit again.',
     '投稿履歴を読み込めませんでした。':'Could not load submission history.',
     'クイズを投稿しました':'Quiz submitted','あなたのクイズ投稿履歴':'Your Quiz Submission History',
-    '投稿履歴を確認できます':'View your submission history','クイズ考案・投稿':'Quiz Ideas & Submissions'
+    '投稿履歴を確認できます':'View your submission history','クイズ考案・投稿':'Quiz Ideas & Submissions',
+    '4択なし（+2pt）':'No choices (+2pt)','クレド未設定':'No Credo selected','通信エラー':'Connection error',
+    'ホウゲツカフェから好きな1品券':'Hogetsu Cafe – One item of your choice',
+    '抽せん確率アップ権 1個':'Lottery chance boost ×1','抽せん確率アップ権 2個':'Lottery chance boost ×2',
+    '特典交換':'Reward exchange','原因確認用のエラー情報：':'Diagnostic error details:',
+    'TITLE COLLECTION':'TITLE COLLECTION','CHRISTMAS LIMITED':'CHRISTMAS LIMITED',
+    'クレドサンタ':'Credo Santa','称号コレクション':'Title Collection',
+    'クレドクエストで獲得した特別な称号を集めよう。':'Collect special titles earned in Credo Quest.',
+    '称号は、参加や行動の積み重ねを記録するコレクションです。':'Titles record the accumulation of participation and actions.',
+    '何度も参加してクレドに親しんだ人が、今度は行動で周りに届ける。':'For those who have grown familiar with the Credo through repeated participation and now share it through their actions.',
+    '2026年12月24日時点で、クエスト参加4回以上の方へのクリスマス限定称号です。':'A Christmas-limited title for those who participated in the quest at least four times by December 24, 2026.',
+    '獲得済み':'Earned','未獲得':'Not yet earned','ログインして確認':'Log in to check',
+    ' 獲得':' Earned',' バッジ':' Badge','12/24時点・参加4回以上':'As of Dec 24 · 4 or more quest participations',
+    ' ログインすると、自分の獲得状況を確認できます。':' Log in to see which titles you have earned.',
+    '称号を読み込めませんでした。通信状態を確認して、もう一度お試しください。':'Could not load titles. Check your connection and try again.',
+    '称号を読み込んでいます…':'Loading titles…','再読み込み':'Reload'
   },
   vi: {
     'アバター':'Hình đại diện','アバターカスタマイズ':'Tùy chỉnh hình đại diện','マイルーム':'Phòng của tôi',
@@ -293,7 +308,22 @@ const DYNAMIC_UI = {
     '投稿できませんでした：':'Không thể gửi: ','入力内容は残しています。再送信できます。':'Nội dung đã được giữ lại. Bạn có thể gửi lại.',
     '投稿履歴を読み込めませんでした。':'Không thể tải lịch sử gửi.',
     'クイズを投稿しました':'Đã gửi câu đố','あなたのクイズ投稿履歴':'Lịch sử gửi câu đố của bạn',
-    '投稿履歴を確認できます':'Xem lịch sử gửi','クイズ考案・投稿':'Ý tưởng & gửi câu đố'
+    '投稿履歴を確認できます':'Xem lịch sử gửi','クイズ考案・投稿':'Ý tưởng & gửi câu đố',
+    '4択なし（+2pt）':'Không có lựa chọn (+2pt)','クレド未設定':'Chưa chọn Credo','通信エラー':'Lỗi kết nối',
+    'ホウゲツカフェから好きな1品券':'Phiếu chọn 1 món tùy thích tại Hogetsu Cafe',
+    '抽せん確率アップ権 1個':'Tăng cơ hội trúng thưởng ×1','抽せん確率アップ権 2個':'Tăng cơ hội trúng thưởng ×2',
+    '特典交換':'Đổi phần thưởng','原因確認用のエラー情報：':'Thông tin lỗi để kiểm tra:',
+    'TITLE COLLECTION':'BỘ SƯU TẬP DANH HIỆU','CHRISTMAS LIMITED':'GIỚI HẠN GIÁNG SINH',
+    'クレドサンタ':'Ông già Noel Credo','称号コレクション':'Bộ sưu tập danh hiệu',
+    'クレドクエストで獲得した特別な称号を集めよう。':'Hãy sưu tập những danh hiệu đặc biệt nhận được trong Credo Quest.',
+    '称号は、参加や行動の積み重ねを記録するコレクションです。':'Danh hiệu ghi lại quá trình tham gia và những hành động tích lũy của bạn.',
+    '何度も参加してクレドに親しんだ人が、今度は行動で周りに届ける。':'Dành cho những người đã gắn bó với Credo qua nhiều lần tham gia và lan tỏa bằng hành động.',
+    '2026年12月24日時点で、クエスト参加4回以上の方へのクリスマス限定称号です。':'Danh hiệu Giáng sinh dành cho người tham gia nhiệm vụ ít nhất 4 lần tính đến ngày 24/12/2026.',
+    '獲得済み':'Đã nhận','未獲得':'Chưa nhận','ログインして確認':'Đăng nhập để xem',
+    ' 獲得':' Đã nhận',' バッジ':' Huy hiệu','12/24時点・参加4回以上':'Tính đến 24/12 · tham gia từ 4 lần trở lên',
+    ' ログインすると、自分の獲得状況を確認できます。':' Đăng nhập để xem các danh hiệu bạn đã nhận.',
+    '称号を読み込めませんでした。通信状態を確認して、もう一度お試しください。':'Không thể tải danh hiệu. Vui lòng kiểm tra kết nối và thử lại.',
+    '称号を読み込んでいます…':'Đang tải danh hiệu…','再読み込み':'Tải lại'
   }
 };
 
