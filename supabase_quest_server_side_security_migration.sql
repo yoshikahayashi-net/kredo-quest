@@ -75,7 +75,6 @@ BEGIN
     FROM public.kredo_questions q
     JOIN public.kredo_quest_answer_keys k
       ON k.question_index = q.game_index
-     AND k.correct_option = q.balance_key
     WHERE q.is_active IS TRUE
       AND q.game_index >= 0
       AND q.balance_key BETWEEN 0 AND 3
