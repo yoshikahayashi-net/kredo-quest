@@ -35,6 +35,9 @@
   ].join('');
 
   function byId(id) { return document.getElementById(id); }
+  function translate(value) {
+    return typeof window.kredoTranslateText === 'function' ? window.kredoTranslateText(String(value == null ? '' : value)) : String(value == null ? '' : value);
+  }
   function make(tag, className, value) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -45,7 +48,9 @@
     if (!value) return '';
     var date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat('ja-JP', {
+    var language = localStorage.getItem('kredoLanguage') || 'ja';
+    var locale = language === 'en' ? 'en-US' : language === 'vi' ? 'vi-VN' : 'ja-JP';
+    return new Intl.DateTimeFormat(locale, {
       year: 'numeric', month: '2-digit', day: '2-digit'
     }).format(date);
   }
@@ -55,24 +60,24 @@
     if (existing) return existing;
     var section = make('section', 'badge-collection');
     section.id = 'badgeCollectionSection';
-    section.setAttribute('aria-label', '称号コレクション');
+    section.setAttribute('aria-label', translate('称号コレクション'));
 
     var head = make('div', 'badge-collection-head');
     var titleWrap = make('div');
     titleWrap.appendChild(make('div', 'badge-collection-kicker', 'TITLE COLLECTION'));
-    titleWrap.appendChild(make('h3', 'badge-collection-title', '称号コレクション'));
+    titleWrap.appendChild(make('h3', 'badge-collection-title', translate('称号コレクション')));
     head.appendChild(titleWrap);
     head.appendChild(make('div', 'badge-collection-count', '0 / ' + BADGES.length));
     head.lastChild.id = 'badgeCollectionCount';
     section.appendChild(head);
-    section.appendChild(make('p', 'badge-collection-lead', 'クレドクエストで獲得した特別な称号を集めよう。'));
+    section.appendChild(make('p', 'badge-collection-lead', translate('クレドクエストで獲得した特別な称号を集めよう。')));
 
     var grid = make('div', 'badge-collection-grid');
     grid.id = 'badgeCollectionGrid';
     section.appendChild(grid);
 
     var meaning = make('p', 'badge-collection-meaning',
-      '称号は、参加や行動の積み重ねを記録するコレクションです。');
+      translate('称号は、参加や行動の積み重ねを記録するコレクションです。'));
     meaning.id = 'badgeCollectionMeaning';
     section.appendChild(meaning);
 
@@ -90,7 +95,7 @@
     grid.replaceChildren();
 
     var earnedCount = BADGES.filter(function (badge) { return !!earnedMap[badge.key]; }).length;
-    if (count) count.textContent = earnedCount + ' / ' + BADGES.length + ' 獲得';
+    if (count) count.textContent = earnedCount + ' / ' + BADGES.length + ' ' + translate('獲得');
 
     BADGES.forEach(function (badge) {
       var earned = !!earnedMap[badge.key];
@@ -98,7 +103,7 @@
       var visual = make('div', 'badge-collection-visual');
       var image = document.createElement('img');
       image.src = badge.image;
-      image.alt = badge.title + ' バッジ';
+      image.alt = translate(badge.title) + ' ' + translate('バッジ');
       image.loading = 'lazy';
       image.onerror = function () {
         image.style.display = 'none';
@@ -108,25 +113,25 @@
       if (!earned) visual.appendChild(make('span', 'badge-collection-lock', '🔒'));
       card.appendChild(visual);
 
-      card.appendChild(make('div', 'badge-collection-name', badge.title));
+      card.appendChild(make('div', 'badge-collection-name', translate(badge.title)));
       card.appendChild(make('div', 'badge-collection-subtitle', badge.subtitle));
-      card.appendChild(make('div', 'badge-collection-status', earned ? '獲得済み' : (isGuest ? 'ログインして確認' : '未獲得')));
+      card.appendChild(make('div', 'badge-collection-status', translate(earned ? '獲得済み' : (isGuest ? 'ログインして確認' : '未獲得'))));
 
       if (earned) {
         var awardedAt = earnedMap[badge.key].awarded_at;
         var date = formatDate(awardedAt);
-        if (date) card.appendChild(make('div', 'badge-collection-date', date + ' 獲得'));
+        if (date) card.appendChild(make('div', 'badge-collection-date', date + ' ' + translate('獲得')));
       } else if (!isGuest) {
-        card.appendChild(make('div', 'badge-collection-date', '12/24時点・参加4回以上'));
+        card.appendChild(make('div', 'badge-collection-date', translate('12/24時点・参加4回以上')));
       }
       grid.appendChild(card);
     });
 
     if (meaning) {
       meaning.textContent = BADGES.map(function (badge) {
-        return badge.title + '：' + badge.meaning;
+        return translate(badge.title) + '：' + translate(badge.meaning);
       }).join(' ');
-      if (isGuest) meaning.textContent += ' ログインすると、自分の獲得状況を確認できます。';
+      if (isGuest) meaning.textContent += ' ' + translate('ログインすると、自分の獲得状況を確認できます。');
     }
   }
 
@@ -136,8 +141,8 @@
     if (!grid) return;
     grid.replaceChildren();
     var error = make('div', 'badge-collection-error',
-      '称号を読み込めませんでした。通信状態を確認して、もう一度お試しください。');
-    var retry = make('button', 'badge-collection-retry', '再読み込み');
+      translate('称号を読み込めませんでした。通信状態を確認して、もう一度お試しください。'));
+    var retry = make('button', 'badge-collection-retry', translate('再読み込み'));
     retry.type = 'button';
     retry.addEventListener('click', loadBadgeCollection);
     error.appendChild(document.createElement('br'));
@@ -147,6 +152,8 @@
 
   var loading = false;
   var lastLoadedUserId = '';
+  var lastEarnedMap = {};
+  var lastIsGuest = true;
   async function loadBadgeCollection() {
     if (loading) return;
     loading = true;
@@ -154,7 +161,7 @@
       ensureCollectionSection();
       var grid = byId('badgeCollectionGrid');
       if (grid) {
-        grid.replaceChildren(make('div', 'badge-collection-date', '称号を読み込んでいます…'));
+        grid.replaceChildren(make('div', 'badge-collection-date', translate('称号を読み込んでいます…')));
       }
 
       if (typeof supabaseClient === 'undefined' || !supabaseClient || !supabaseClient.auth) {
@@ -165,7 +172,9 @@
       var user = userResult.data && userResult.data.user;
       if (!user) {
         lastLoadedUserId = '';
-        renderCollection({}, true);
+        lastEarnedMap = {};
+        lastIsGuest = true;
+        renderCollection(lastEarnedMap, lastIsGuest);
         return;
       }
 
@@ -180,7 +189,9 @@
         earnedMap[row.badge_key] = row;
       });
       lastLoadedUserId = user.id;
-      renderCollection(earnedMap, false);
+      lastEarnedMap = earnedMap;
+      lastIsGuest = false;
+      renderCollection(lastEarnedMap, lastIsGuest);
     } catch (error) {
       console.warn('Badge collection could not be loaded:', error);
       renderError();
@@ -196,6 +207,9 @@
     document.head.appendChild(style);
     ensureCollectionSection();
     window.loadBadgeCollection = loadBadgeCollection;
+    window.addEventListener('kredo:languagechange', function () {
+      if (byId('badgeCollectionSection')) renderCollection(lastEarnedMap, lastIsGuest);
+    });
 
     var originalShow = window.show;
     if (typeof originalShow === 'function' && !originalShow.__badgeCollectionWrapped) {
