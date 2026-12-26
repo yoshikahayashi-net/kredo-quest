@@ -92,7 +92,26 @@ BEGIN
   -- Admin-added questions remain outside the daily pool until explicitly assigned a group.
   -- Use the protected answer-key table as the source of truth; balance_key is not authoritative.
   eligible AS (
-    SELECT g.group_order, q.game_index, k.correct_option
+    SELECT
+      g.group_order,
+      q.game_index,
+      CASE
+        -- Convert the stored legacy answer index to the visible A-D position.
+        -- This mirrors questLegacyChoiceMap / fromLegacyChoiceIndex in index.html.
+        WHEN q.game_index IN (0, 5, 9, 11, 19, 27) THEN
+          CASE k.correct_option
+            WHEN 0 THEN 0 WHEN 1 THEN 1 WHEN 2 THEN 3 WHEN 3 THEN 2
+          END
+        WHEN q.game_index IN (1, 7, 18, 26) THEN
+          CASE k.correct_option
+            WHEN 0 THEN 2 WHEN 1 THEN 1 WHEN 2 THEN 0 WHEN 3 THEN 3
+          END
+        WHEN q.game_index IN (2, 12) THEN
+          CASE k.correct_option
+            WHEN 0 THEN 0 WHEN 1 THEN 2 WHEN 2 THEN 1 WHEN 3 THEN 3
+          END
+        ELSE k.correct_option
+      END AS visible_correct_option
     FROM groups AS g
     JOIN public.kredo_questions AS q
       ON q.game_index = ANY(g.game_indices)
@@ -106,7 +125,7 @@ BEGIN
     UNION ALL
     SELECT e.group_order,
            p.indices || e.game_index,
-           p.correct_options || e.correct_option,
+           p.correct_options || e.visible_correct_option,
            p.depth + 1
     FROM picks AS p
     JOIN eligible AS e ON e.group_order > p.last_group_order
