@@ -96,8 +96,9 @@ BEGIN
           CASE k.correct_option
             WHEN 0 THEN 0 WHEN 1 THEN 2 WHEN 2 THEN 1 WHEN 3 THEN 3
           END
-        WHEN q.game_index < 28 THEN k.correct_option
-        ELSE q.balance_key::integer
+        -- New admin-added questions have no legacy answer remapping:
+        -- their protected answer key is already the visible A-D index.
+        ELSE k.correct_option
       END AS visible_correct_option,
       CASE
         WHEN q.game_index IN (0, 4, 7, 8) THEN 1
