@@ -655,7 +655,7 @@ body{display:flex;justify-content:center}
       </div>
       <div id="profileIconStatus" class="profile-icon-status" aria-live="polite"></div>
       <div class="player-feature-grid" style="grid-template-columns:1fr">
-        <button class="feature-card" onclick="location.href='myroom.html?v=42'"><strong>⌂ マイルーム</strong><small>部屋テーマや家具を少しずつ自分好みに</small></button>
+        <button class="feature-card" onclick="location.href='myroom.html?v=42'"><strong>⌂ マイルーム</strong><small>機能は準備中です</small></button>
       </div>
       <div class="avatar-points">
         <div class="points-box"><small>累計獲得ポイント</small><strong id="profileLifetimePoints">0 pt</strong></div>
@@ -803,8 +803,9 @@ body{display:flex;justify-content:center}
       const msgEl=document.getElementById('exchangeModalMessage');
       const ok=document.getElementById('exchangeModalOk');
       const cancel=document.getElementById('exchangeModalCancel');
-      if(titleEl)titleEl.textContent=title;
-      if(msgEl)msgEl.innerHTML=message;
+      const translate=value=>typeof window.kredoTranslateDynamic==='function'?window.kredoTranslateDynamic(value):String(value==null?'':value);
+      if(titleEl)titleEl.textContent=translate(title);
+      if(msgEl)msgEl.innerHTML=translate(message);
       if(ok){
         ok.style.display=mode==='confirm'?'inline-flex':'none';
         ok.onclick=function(){
@@ -813,7 +814,7 @@ body{display:flex;justify-content:center}
         };
       }
       if(cancel){
-        cancel.textContent=mode==='confirm'?'いいえ':'閉じる';
+        cancel.textContent=translate(mode==='confirm'?'いいえ':'閉じる');
         cancel.onclick=function(){m.hidden=true;m.setAttribute('aria-hidden','true');m.style.display='none'};
       }
       document.body.appendChild(m);
@@ -2828,7 +2829,7 @@ function renderRoomUI(){const stage=document.getElementById('roomStage'),scene=d
 function renderRoomOptions(cat){const box=document.getElementById('roomOptions');if(!box)return;const meta=ROOM_TAB_META[cat]||{title:'アイテム'};if(cat==='bgm'){box.innerHTML='<div style="min-width:250px;padding:15px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:10px;color:var(--muted)">♫ BGMは準備中です。今後のアップデートで追加予定。</div>';return}if(cat==='theme'||cat==='wall'||cat==='floor'){box.innerHTML=ROOM_THEMES.map(t=>'<button class="room-theme-card '+(customization.roomTheme===t.id?'active':'')+'" data-id="'+t.id+'"><div class="room-theme-thumb">'+roomMiniSvg(t.id)+'</div><strong>'+t.name+'</strong><small>'+t.desc+'</small></button>').join('');box.querySelectorAll('.room-theme-card').forEach(b=>b.onclick=()=>{customization.roomTheme=b.dataset.id;renderRoomUI()});return}box.innerHTML=ROOM_ITEMS.map(i=>'<button class="room-item-card '+((customization.roomItems||[]).includes(i.id)?'active':'')+'" data-id="'+i.id+'"><strong>'+i.icon+' '+i.name+'</strong><small>'+((customization.roomItems||[]).includes(i.id)?'配置中':'タップして配置')+'</small></button>').join('');box.querySelectorAll('.room-item-card').forEach(b=>b.onclick=()=>{const id=b.dataset.id,arr=customization.roomItems||[];customization.roomItems=arr.includes(id)?arr.filter(x=>x!==id):arr.concat(id);renderRoomUI()})}
 function bindRoomCategories(){document.querySelectorAll('.room-category-btn').forEach(b=>b.onclick=()=>{if(b.dataset.roomcat==='bgm'){showToast('♫ BGMは準備中です');return}document.querySelectorAll('.room-category-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderRoomOptions(b.dataset.roomcat)})}
 function saveRoomAndReturn(){saveCustomization().then(()=>{showToast('⌂ マイルームを保存しました');show('mypage')})}
-function openMyRoom(){show('myroom');loadCustomization().then(()=>{bindRoomCategories();renderRoomUI()})}
+function openMyRoom(){window.location.href='myroom.html?v=42'}
 loadCustomization().catch(()=>{});
 setTimeout(()=>{bindAvatarCategories();bindRoomCategories();renderHomeAvatar();renderMyPageAvatar();renderPointsInNewUI()},80);
 
