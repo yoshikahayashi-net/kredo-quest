@@ -617,4 +617,58 @@ $function$;
 REVOKE ALL ON FUNCTION public.kredo_complete_quest_session(date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.kredo_complete_quest_session(date) TO authenticated;
 
+
+-- Future-dated legacy rows must not inflate the current monthly leaderboard.
+CREATE OR REPLACE FUNCTION public.kredo_monthly_leaderboard()
+RETURNS TABLE(user_id uuid, display_name text, avatar_url text, monthly_points bigint)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  WITH bounds AS (
+    SELECT
+      date_trunc('month', timezone('Asia/Tokyo', now()))::date AS month_start,
+      (now() AT TIME ZONE 'Asia/Tokyo')::date AS today_jst
+  ),
+  earned_points AS (
+    SELECT qa.user_id, COALESCE(qa.points, 0)::bigint AS points
+      FROM public.quiz_attempts AS qa
+      CROSS JOIN bounds AS b
+     WHERE qa.quest_date >= b.month_start
+       AND qa.quest_date <= b.today_jst
+
+    UNION ALL
+
+    SELECT lb.user_id, COALESCE(lb.points, 0)::bigint AS points
+      FROM private.kredo_daily_login_bonuses AS lb
+      CROSS JOIN bounds AS b
+     WHERE lb.bonus_date >= b.month_start
+       AND lb.bonus_date <= b.today_jst
+
+    UNION ALL
+
+    SELECT pa.user_id, COALESCE(pa.points_added, 0)::bigint AS points
+      FROM public.kredo_admin_point_adjustments AS pa
+      CROSS JOIN bounds AS b
+     WHERE pa.created_at >= (b.month_start::timestamp AT TIME ZONE 'Asia/Tokyo')
+       AND pa.created_at < (((b.month_start + interval '1 month')::date)::timestamp AT TIME ZONE 'Asia/Tokyo')
+  ),
+  totals AS (
+    SELECT ep.user_id, sum(ep.points)::bigint AS monthly_points
+      FROM earned_points AS ep
+     GROUP BY ep.user_id
+    HAVING sum(ep.points) > 0
+  )
+  SELECT
+    CASE WHEN auth.uid() = t.user_id THEN t.user_id ELSE NULL::uuid END AS user_id,
+    p.display_name,
+    p.avatar_url,
+    t.monthly_points
+    FROM totals AS t
+    JOIN public.profiles AS p ON p.id = t.user_id
+   ORDER BY t.monthly_points DESC, COALESCE(p.display_name, '') ASC, t.user_id
+   LIMIT 50;
+$function$;
+
 COMMIT;
