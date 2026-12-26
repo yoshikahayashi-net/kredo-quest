@@ -80,3 +80,12 @@
 
 - 交換RPC `kredo_redeem_reward(text)` の現行定義も読み取り確認。サーバー側の交換対象・価格は `cafe1=100pt`、`lottery1=300pt`、`lottery2=500pt` の3種類で、画面側の `redemption-tracker.js` と一致。月2回上限・残高ロック・全額返金時の回数除外もRPC内で処理される。cafe2はサーバー側でも交換不可。
 - PWA参照先 `manifest.webmanifest` と `icons/kredo-quest-192.png` は開発ブランチに存在。クイズ投稿用CSSも存在。
+
+
+## 最終確認
+
+- 開発ブランチは開発リポジトリの `main` に対して58コミット先行、遅れ0。今回の変更はこの専用ブランチだけ。
+- JavaScript構文検査：`index.html` のインライン4ブロックと、関連4つのJavaScriptファイルはエラー0件。
+- SQLテキスト構造：関数定義11組／終端11組、未閉鎖なし。トランザクション開始・事前検査・COMMIT・PostgRESTスキーマ再読み込み通知あり。
+- GitHub ActionsのCI／PRチェック結果はこのブランチに存在しない（自動テスト未実施）。
+- 本番 `hogetsu-kogyo/kredo-quest` の `index.html` SHAは点検開始時と同一。Supabaseマイグレーション履歴は20件のままで、Supabaseブランチは0件。
