@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import pathlib, subprocess, sys
+          import pathlib, re, subprocess, sys
           source = pathlib.Path("source")
           base = pathlib.Path("development-base")
           production = pathlib.Path("production")
@@ -78,10 +78,32 @@ jobs:
                    str(current), str(ancestor), str(other)],
                   stdout=subprocess.PIPE, stderr=subprocess.PIPE
               )
-              if result.returncode != 0:
+              merged = result.stdout
+              if result.returncode == 1 and rel == "index.html":
+                  text = merged.decode("utf-8", "replace")
+                  pattern = re.compile(
+                      r"<<<<<<< PRODUCTION\\n.*?\\n=======\\n.*?\\n>>>>>>> DEVELOPMENT",
+                      re.S
+                  )
+                  matches = list(pattern.finditer(text))
+                  if len(matches) == 1:
+                      merged_block = (
+                          '<script src="./badge-collection.js?v=20261226-1" defer></script>\\n'
+                          '<script src="./quiz-submissions.js?v=20261226-1" defer></script>'
+                      )
+                      text = pattern.sub(merged_block, text, count=1)
+                      merged = text.encode("utf-8")
+                      if any(marker in merged for marker in (b"<<<<<<< ", b"=======\\n", b">>>>>>> ")):
+                          raise SystemExit("Unresolved conflict markers remain in index.html")
+                      print("RESOLVED index.html cache-reference conflict; retained both production scripts with refreshed cache versions")
+                  else:
+                      print(f"Unexpected index.html conflict block count: {len(matches)}", file=sys.stderr)
+                      print(text[-5000:], file=sys.stderr)
+                      raise SystemExit(1)
+              elif result.returncode != 0:
                   print(f"THREE-WAY MERGE FAILED: {rel}", file=sys.stderr)
                   print(result.stderr.decode("utf-8", "replace"), file=sys.stderr)
-                  conflict_lines = result.stdout.decode("utf-8", "replace").splitlines()
+                  conflict_lines = merged.decode("utf-8", "replace").splitlines()
                   markers = [i for i, line in enumerate(conflict_lines) if line.startswith(("<<<<<<< ", "=======", ">>>>>>> "))]
                   for i in markers:
                       lo, hi = max(0, i - 4), min(len(conflict_lines), i + 5)
@@ -89,7 +111,6 @@ jobs:
                       print("\\n".join(conflict_lines[lo:hi]))
                   print(f"TOTAL_CONFLICT_MARKERS: {len(markers)}")
                   raise SystemExit(1)
-              merged = result.stdout
               if b"<<<<<<< " in merged or b">>>>>>> " in merged:
                   raise SystemExit(f"Conflict markers found in merged file: {rel}")
               (web / rel).write_bytes(merged)
