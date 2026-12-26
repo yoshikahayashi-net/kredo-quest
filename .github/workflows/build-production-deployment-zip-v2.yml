@@ -5,7 +5,7 @@ on:
     branches:
       - fix/quest-security-localization-20261226
     paths:
-      - ".github/workflows/build-production-deployment-zip.yml"
+      - ".github/workflows/build-production-deployment-zip-v2.yml"
   workflow_dispatch:
 
 permissions:
