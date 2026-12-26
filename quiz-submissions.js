@@ -111,7 +111,7 @@
   window.openQuizSubmissionScreen=function(){
     if(!currentPlayerReady()){
       if(typeof openAccount==='function')openAccount();
-      else window.alert('クイズ投稿にはログインが必要です。');
+      else window.alert(translate('クイズ投稿にはログインが必要です。'));
       return;
     }
     if(typeof show==='function')show('quizSubmission');
