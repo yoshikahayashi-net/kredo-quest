@@ -6,7 +6,9 @@ const path = require('node:path');
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, timezoneId: 'Asia/Tokyo' });
   const errors = [];
+  const consoleErrors = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
   const mock = fs.readFileSync(path.join(__dirname, 'mock-supabase.js'), 'utf8');
   await page.route('**/@supabase/supabase-js@2*', route => route.fulfill({
     status: 200,
@@ -25,7 +27,21 @@ const path = require('node:path');
     if (!home) throw new Error('ホーム画面が初期表示されません');
 
     await page.locator('#homeSecondaryCta').click();
-    await page.waitForFunction(() => document.getElementById('quiz')?.classList.contains('active'), null, { timeout: 10000 });
+    try {
+      await page.waitForFunction(() => document.getElementById('quiz')?.classList.contains('active'), null, { timeout: 10000 });
+    } catch (error) {
+      const state = await page.evaluate(() => ({
+        activeScreens: [...document.querySelectorAll('.screen.active')].map(el => el.id),
+        guestButton: {
+          hidden: document.getElementById('homeSecondaryCta')?.hidden,
+          disabled: document.getElementById('homeSecondaryCta')?.disabled,
+          label: document.getElementById('homeSecondaryCta')?.innerText
+        },
+        statusTexts: [...document.querySelectorAll('[role="status"], .toast, .toast-message')].map(el => el.textContent).filter(Boolean),
+        mockCalls: window.__mockSupabaseCalls || []
+      }));
+      throw new Error('クエスト画面への遷移に失敗: ' + JSON.stringify({ state, pageErrors: errors, consoleErrors, cause: error.message }));
+    }
 
     for (let question = 1; question <= 5; question++) {
       await page.locator('.choice').first().waitFor({ state: 'visible', timeout: 5000 });
