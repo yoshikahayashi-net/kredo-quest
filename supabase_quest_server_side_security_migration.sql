@@ -164,37 +164,47 @@ BEGIN
 END;
 $function$;
 
--- Preserve the previously issued common daily sets. On transition dates where
--- multiple clients generated different sets, retain the most frequently used set.
-INSERT INTO public.kredo_daily_question_sets (quest_date, question_indices)
-WITH grouped AS (
-  SELECT s.quest_date, s.question_indices, pg_catalog.count(*) AS session_count
-    FROM public.kredo_quest_sessions s
-   WHERE s.quest_date >= DATE '2026-11-17'
-     AND s.quest_date <= (pg_catalog.now() AT TIME ZONE 'Asia/Tokyo')::date
-   GROUP BY s.quest_date, s.question_indices
-),
-ranked AS (
-  SELECT g.*,
-         pg_catalog.row_number() OVER (
-           PARTITION BY g.quest_date
-           ORDER BY g.session_count DESC, g.question_indices::text
-         ) AS preference
-    FROM grouped g
-)
-SELECT r.quest_date, r.question_indices
-  FROM ranked r
- WHERE r.preference = 1
-ON CONFLICT (quest_date) DO NOTHING;
-
--- Fill days with no saved session set in chronological order so that each
--- generated set avoids repeating the previous day's question indices.
+-- Preserve the previously issued common daily sets. On transition days where
+-- multiple clients generated different sets, prefer a saved set that does not
+-- overlap the selected set from the previous day; otherwise use the most common.
+-- Days with no saved session are generated in chronological order by the helper.
 DO $backfill$
 DECLARE
   v_date date := DATE '2026-11-17';
   v_today date := (pg_catalog.now() AT TIME ZONE 'Asia/Tokyo')::date;
+  v_previous_indices integer[];
+  v_recorded_indices integer[];
 BEGIN
   WHILE v_date <= v_today LOOP
+    SELECT s.question_indices
+      INTO v_previous_indices
+      FROM public.kredo_daily_question_sets s
+     WHERE s.quest_date = v_date - 1;
+
+    SELECT candidate.question_indices
+      INTO v_recorded_indices
+      FROM (
+        SELECT s.question_indices, pg_catalog.count(*) AS session_count
+          FROM public.kredo_quest_sessions s
+         WHERE s.quest_date = v_date
+         GROUP BY s.question_indices
+      ) candidate
+     ORDER BY
+       CASE
+         WHEN v_previous_indices IS NOT NULL
+          AND candidate.question_indices && v_previous_indices
+         THEN 1 ELSE 0
+       END,
+       candidate.session_count DESC,
+       candidate.question_indices::text
+     LIMIT 1;
+
+    IF v_recorded_indices IS NOT NULL THEN
+      INSERT INTO public.kredo_daily_question_sets (quest_date, question_indices)
+      VALUES (v_date, v_recorded_indices)
+      ON CONFLICT (quest_date) DO NOTHING;
+    END IF;
+
     PERFORM public.kredo_ensure_daily_question_set(v_date);
     v_date := v_date + 1;
   END LOOP;
