@@ -54,7 +54,19 @@ BEGIN
   WITH RECURSIVE eligible AS (
     SELECT
       q.game_index,
-      q.balance_key::integer AS balance_key,
+      CASE
+        -- Original questions use the legacy correct-option key transformed back
+        -- into the answer position shown in the public UI.
+        WHEN q.game_index IN (0,5,9,11,19,27) THEN
+          CASE k.correct_option WHEN 0 THEN 0 WHEN 1 THEN 1 WHEN 2 THEN 3 WHEN 3 THEN 2 END
+        WHEN q.game_index IN (1,7,18,26) THEN
+          CASE k.correct_option WHEN 0 THEN 2 WHEN 1 THEN 1 WHEN 2 THEN 0 WHEN 3 THEN 3 END
+        WHEN q.game_index IN (2,12) THEN
+          CASE k.correct_option WHEN 0 THEN 0 WHEN 1 THEN 2 WHEN 2 THEN 1 WHEN 3 THEN 3 END
+        WHEN q.game_index < 28 THEN k.correct_option
+        -- Admin-added questions keep the explicit balancing metadata.
+        ELSE q.balance_key::integer
+      END AS balance_key,
       CASE
         WHEN q.game_index IN (0,4,7,8) THEN 1
         WHEN q.game_index IN (1,14,19) THEN 2
@@ -151,6 +163,43 @@ BEGIN
   RETURN v_indices;
 END;
 $function$;
+
+-- Preserve the previously issued common daily sets. On transition dates where
+-- multiple clients generated different sets, retain the most frequently used set.
+INSERT INTO public.kredo_daily_question_sets (quest_date, question_indices)
+WITH grouped AS (
+  SELECT s.quest_date, s.question_indices, pg_catalog.count(*) AS session_count
+    FROM public.kredo_quest_sessions s
+   WHERE s.quest_date >= DATE '2026-11-17'
+     AND s.quest_date <= (pg_catalog.now() AT TIME ZONE 'Asia/Tokyo')::date
+   GROUP BY s.quest_date, s.question_indices
+),
+ranked AS (
+  SELECT g.*,
+         pg_catalog.row_number() OVER (
+           PARTITION BY g.quest_date
+           ORDER BY g.session_count DESC, g.question_indices::text
+         ) AS preference
+    FROM grouped g
+)
+SELECT r.quest_date, r.question_indices
+  FROM ranked r
+ WHERE r.preference = 1
+ON CONFLICT (quest_date) DO NOTHING;
+
+-- Fill days with no saved session set in chronological order so that each
+-- generated set avoids repeating the previous day's question indices.
+DO $backfill$
+DECLARE
+  v_date date := DATE '2026-11-17';
+  v_today date := (pg_catalog.now() AT TIME ZONE 'Asia/Tokyo')::date;
+BEGIN
+  WHILE v_date <= v_today LOOP
+    PERFORM public.kredo_ensure_daily_question_set(v_date);
+    v_date := v_date + 1;
+  END LOOP;
+END;
+$backfill$;
 
 REVOKE ALL ON FUNCTION public.kredo_ensure_daily_question_set(date) FROM PUBLIC, anon, authenticated;
 
