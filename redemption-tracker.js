@@ -200,7 +200,8 @@
   function showMessage(title, message, action){
     const modal = ensureExchangeModal();
     if(!modal){
-      window.alert(title + '\n\n' + String(message).replace(/<[^>]*>/g,''));
+      const translate = value => typeof window.kredoTranslateDynamic === 'function' ? window.kredoTranslateDynamic(value) : String(value == null ? '' : value);
+      window.alert(translate(title) + '\n\n' + translate(String(message).replace(/<[^>]*>/g,'')));
       return;
     }
     const titleEl = modal.querySelector('#exchangeModalTitle');
@@ -426,7 +427,7 @@
       };
     }
     if(cancel){
-      cancel.textContent = 'いいえ';
+      cancel.textContent = typeof window.kredoTranslateText === 'function' ? window.kredoTranslateText('いいえ') : 'いいえ';
       cancel.onclick = function(){ modal.hidden = true; modal.style.setProperty('display','none','important'); modal.setAttribute('aria-hidden','true'); };
     }
   };
