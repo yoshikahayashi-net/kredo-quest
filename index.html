@@ -518,7 +518,7 @@ body{display:flex;justify-content:center}
     <div class="boss-hp"><span>BOSS HP</span><span id="bossHpText">100%</span></div>
       <div class="boss-meter"><div id="bossMeter"></div></div>
     </div>
-    <div class="boss-body"><div class="boss-q"><span class="level" style="background:#1A89C8">超上級</span><h3>納期直前、前工程から届いたデータに不備が見つかった。修正すると納期に影響する可能性もある。あなたなら、まずどう動く？</h3><button class="boss-option" onclick="bossAnswer(this,false)">A. 自分の判断で修正して、そのまま進める</button><button class="boss-option" onclick="bossAnswer(this,true)">B. 影響範囲を整理し、関係者と確認して次の判断につなげる</button><button class="boss-option" onclick="bossAnswer(this,false)">C. 問題が大きくなるまで保留する</button><button class="boss-option" onclick="bossAnswer(this,false)">D. すべて前工程に戻して任せる</button><div class="boss-result" id="bossResult"></div><button id="bossClear" class="boss-clear" onclick="showResult()">討伐結果を見る</button></div></div>
+    <div class="boss-body"><div class="boss-q"><span class="level" style="background:#1A89C8">超上級</span><h3>納期直前、前工程から届いたデータに不備が見つかった。修正すると納期に影響する可能性もある。あなたなら、まずどう動く？</h3><button class="boss-option" onclick="bossAnswer(this)">A. 自分の判断で修正して、そのまま進める</button><button class="boss-option" onclick="bossAnswer(this)">B. 影響範囲を整理し、関係者と確認して次の判断につなげる</button><button class="boss-option" onclick="bossAnswer(this)">C. 問題が大きくなるまで保留する</button><button class="boss-option" onclick="bossAnswer(this)">D. すべて前工程に戻して任せる</button><div class="boss-result" id="bossResult"></div><button id="bossClear" class="boss-clear" onclick="showResult()">討伐結果を見る</button></div></div>
   </section>
 
 
@@ -2104,7 +2104,7 @@ function maybePlayBossDefeatEffect(){
   return true;
 }
 
-async function bossAnswer(btn,good){
+async function bossAnswer(btn){
   if(questBossBusy||bossDone||!questSession||questSession.status==='completed')return;
   const options=[...document.querySelectorAll('.boss-option')];
   const selectedDisplay=options.indexOf(btn);
