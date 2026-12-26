@@ -163,6 +163,8 @@ const UI = {
 const DYNAMIC_UI = {
   en: {
     'アバター':'Avatar','アバターカスタマイズ':'Avatar Customization','マイルーム':'My Room',
+    '抱月クレドクエスト｜アバター':'Hogetsu Credo Quest | Avatar',
+    '抱月クレドクエスト｜マイルーム':'Hogetsu Credo Quest | My Room',
     '準備中':'Coming Soon','機能は準備中です':'This feature is coming soon.',
     '自分だけのアバターを作れる機能は、現在準備中です。公開後に髪型・服装・アクセサリーなどをカスタマイズできるようになります。':'Avatar customization is being prepared. After release, you will be able to customize hairstyles, outfits, accessories, and more.',
     '自分だけの部屋を作れる機能は、現在準備中です。公開後に壁紙・家具・アイテムなどを変更できるようになります。':'Your own room is in preparation. After release, you will be able to change wallpapers, furniture, items, and more.',
@@ -252,6 +254,8 @@ const DYNAMIC_UI = {
   },
   vi: {
     'アバター':'Hình đại diện','アバターカスタマイズ':'Tùy chỉnh hình đại diện','マイルーム':'Phòng của tôi',
+    '抱月クレドクエスト｜アバター':'Credo Quest Hogetsu | Hình đại diện',
+    '抱月クレドクエスト｜マイルーム':'Credo Quest Hogetsu | Phòng của tôi',
     '準備中':'Sắp ra mắt','機能は準備中です':'Tính năng đang được chuẩn bị.',
     '自分だけのアバターを作れる機能は、現在準備中です。公開後に髪型・服装・アクセサリーなどをカスタマイズできるようになります。':'Tính năng tùy chỉnh hình đại diện đang được chuẩn bị. Sau khi ra mắt, bạn có thể tùy chỉnh kiểu tóc, trang phục, phụ kiện và hơn thế nữa.',
     '自分だけの部屋を作れる機能は、現在準備中です。公開後に壁紙・家具・アイテムなどを変更できるようになります。':'Phòng riêng của bạn đang được chuẩn bị. Sau khi ra mắt, bạn có thể thay đổi hình nền, nội thất, vật phẩm và hơn thế nữa.',
