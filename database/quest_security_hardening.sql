@@ -118,7 +118,15 @@ BEGIN
      AND q.is_active IS TRUE
     JOIN public.kredo_quest_answer_keys AS k
       ON k.question_index = q.game_index
-    WHERE NOT (q.game_index = ANY(coalesce(p_excluded_indices, ARRAY[]::integer[])))
+    WHERE q.balance_key BETWEEN 0 AND 3
+      AND jsonb_typeof(q.choices) = 'array'
+      AND jsonb_array_length(q.choices) = 4
+      AND NOT EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements_text(q.choices) AS c(choice_text)
+        WHERE btrim(c.choice_text) = ''
+      )
+      AND NOT (q.game_index = ANY(coalesce(p_excluded_indices, ARRAY[]::integer[])))
   ),
   picks(last_group_order, indices, correct_options, depth) AS (
     SELECT 0, ARRAY[]::integer[], ARRAY[]::integer[], 0
