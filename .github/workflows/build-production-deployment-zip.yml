@@ -1,0 +1,233 @@
+name: Build production deployment ZIP
+
+on:
+  push:
+    branches:
+      - fix/quest-security-localization-20261226
+    paths:
+      - ".github/workflows/build-production-deployment-zip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-production-overlay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out development source
+        uses: actions/checkout@v4
+        with:
+          repository: yoshikahayashi-net/kredo-quest
+          ref: fix/quest-security-localization-20261226
+          path: source
+          persist-credentials: false
+
+      - name: Check out development merge base
+        uses: actions/checkout@v4
+        with:
+          repository: yoshikahayashi-net/kredo-quest
+          ref: main
+          path: development-base
+          persist-credentials: false
+
+      - name: Check out current production
+        uses: actions/checkout@v4
+        with:
+          repository: hogetsu-kogyo/kredo-quest
+          ref: main
+          path: production
+          persist-credentials: false
+
+      - name: Merge development changes onto current production
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, subprocess, sys
+          source = pathlib.Path("source")
+          base = pathlib.Path("development-base")
+          production = pathlib.Path("production")
+          output = pathlib.Path("package/kredo-quest-production-patch")
+          web = output / "web"
+          merge_files = [
+              "index.html",
+              "i18n.js",
+              "quiz-submissions.js",
+              "redemption-tracker.js",
+              "avatar.html",
+              "myroom.html",
+          ]
+          output.mkdir(parents=True, exist_ok=True)
+          web.mkdir(parents=True, exist_ok=True)
+          temp = pathlib.Path("/tmp/kredo-merge")
+          temp.mkdir(exist_ok=True)
+
+          for rel in merge_files:
+              p = production / rel
+              b = base / rel
+              s = source / rel
+              if not (p.is_file() and b.is_file() and s.is_file()):
+                  raise SystemExit(f"Required merge source missing: {rel}")
+              current, ancestor, other = temp / "production", temp / "base", temp / "development"
+              current.write_bytes(p.read_bytes())
+              ancestor.write_bytes(b.read_bytes())
+              other.write_bytes(s.read_bytes())
+              result = subprocess.run(
+                  ["git", "merge-file", "-p", "-L", "PRODUCTION", "-L", "DEV_BASE", "-L", "DEVELOPMENT",
+                   str(current), str(ancestor), str(other)],
+                  stdout=subprocess.PIPE, stderr=subprocess.PIPE
+              )
+              if result.returncode != 0:
+                  print(f"THREE-WAY MERGE FAILED: {rel}", file=sys.stderr)
+                  print(result.stderr.decode("utf-8", "replace"), file=sys.stderr)
+                  print(result.stdout.decode("utf-8", "replace")[:12000], file=sys.stderr)
+                  raise SystemExit(1)
+              merged = result.stdout
+              if b"<<<<<<< " in merged or b">>>>>>> " in merged:
+                  raise SystemExit(f"Conflict markers found in merged file: {rel}")
+              (web / rel).write_bytes(merged)
+              print(f"MERGED {rel}: production + development patch")
+
+          # This module already exists in production. The development version adds
+          # language-aware text rendering while retaining the same badge UI/RPC.
+          badge_source = source / "badge-collection.js"
+          badge_production = production / "badge-collection.js"
+          if not badge_source.is_file() or not badge_production.is_file():
+              raise SystemExit("badge-collection.js is missing from source or production")
+          badge = badge_source.read_bytes()
+          for marker in [b"BADGES", b"kredo_user_badges", b"kredoTranslateDynamic"]:
+              if marker not in badge:
+                  raise SystemExit(f"Expected badge localization implementation missing: {marker!r}")
+          (web / "badge-collection.js").write_bytes(badge)
+          print("UPDATED badge-collection.js from localized development implementation")
+
+          # Include the reviewed migration as a separate database step; it is never
+          # executed by this workflow or by the ZIP.
+          migration = source / "database/quest_security_hardening.sql"
+          if not migration.is_file():
+              raise SystemExit("Database migration draft is missing")
+          dbdir = output / "database"
+          dbdir.mkdir(parents=True, exist_ok=True)
+          (dbdir / "quest_security_hardening.sql").write_bytes(migration.read_bytes())
+
+          (output / "SOURCE_BRANCH.txt").write_text(
+              "yoshikahayashi-net/kredo-quest\n"
+              "branch: fix/quest-security-localization-20261226\n",
+              encoding="utf-8"
+          )
+          (output / "PRODUCTION_TARGET.txt").write_text(
+              "hogetsu-kogyo/kredo-quest\n"
+              "branch: main\n",
+              encoding="utf-8"
+          )
+          PY
+
+      - name: Add deployment notes and manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROD_SHA="$(git -C production rev-parse HEAD)"
+          DEV_SHA="$(git -C source rev-parse HEAD)"
+          BASE_SHA="$(git -C development-base rev-parse HEAD)"
+          cat > package/kredo-quest-production-patch/README_DEPLOYMENT.md <<EOF
+          # クレドクエスト 本番反映パッケージ
+
+          作成日: 2026-12-26
+
+          ## 対象環境
+          - 本番: hogetsu-kogyo/kredo-quest / main
+          - 開発: yoshikahayashi-net/kredo-quest / fix/quest-security-localization-20261226
+
+          ## パッケージ構成
+          - web/: 本番mainを土台に開発変更を三者マージした上書き対象ファイル。中身を本番リポジトリの同じパスへコピーする。
+          - database/quest_security_hardening.sql: DB変更用SQL。Webファイルとは独立した作業であり、このZIPやGitHub Pagesのデプロイで自動実行されない。
+          - CHANGELOG.md: 変更内容と注意点。
+          - manifest.json / SHA256SUMS: 対象コミットとファイル検証情報。
+
+          ## Webファイル反映手順
+          1. 本番リポジトリの現在のmainが下記PRODUCTION_SHAと一致することを確認する。異なる場合はこのZIPをそのまま適用せず、最新本番との差分で再作成する。
+          2. 本番リポジトリをバックアップする。
+          3. web/ の中身を本番リポジトリの同じ相対パスへコピーし、ファイル単位で差し替える。web/ フォルダ自体を公開ルートとして追加しない。
+          4. 差し替えたファイルの差分を確認し、GitHub Pagesの通常の公開手順で反映する。
+          5. 公開後、ホーム、ゲスト体験、ログイン後のクエスト、バッジ一覧、ポイント交換表示、EN/VI表示、アバター／マイルームの準備中表示を確認する。
+
+          ## DB SQLについて（重要）
+          - SQLは別工程。GitHub Pagesへのファイル反映だけでは適用されない。
+          - このSQLは使い捨てPostgreSQL 17の最小Supabase互換スキーマで実行テスト済みだが、共有Supabaseの完全複製ではない。
+          - Supabaseは本番・開発で共有されている。実行は本番DB変更になるため、実DBのバックアップ、既存関数・権限・データとの最終照合、実行承認を得てから別途実施する。承認なしに実行しない。
+          - 漏えいパスワード保護など有料プラン機能の設定変更は含まない。
+          
+          ## 含まないもの
+          - テスト専用ファイル、GitHub Actions検証ワークフロー
+          - service_role key、パスワード、個人データ、テストユーザー情報
+          - 本番DBへの自動適用処理
+          EOF
+
+          cat > package/kredo-quest-production-patch/CHANGELOG.md <<EOF
+          # 変更一覧（2026-12-26）
+
+          ## Web
+          - index.html: クライアント側の正解情報除去、サーバー回答結果による採点表示、サーバー生成の日替わり問題セット呼び出し、BOSSの正解固定情報除去、翻訳キャッシュ更新、マイルーム「準備中」表示と日付・クエスト表示処理の復元。
+          - i18n.js: 称号コレクション、ポイント交換カード、クイズ投稿等の英語・ベトナム語表示を追加。
+          - badge-collection.js: 称号コレクションの動的文言・日付・アクセシビリティ文言を言語設定に連動。
+          - quiz-submissions.js / redemption-tracker.js: 投稿履歴・交換確認表示の動的翻訳。
+          - avatar.html / myroom.html: COMING SOON表記を「準備中」に統一し、キャッシュ参照を更新。
+          - 各Webファイルは本番mainをベースに三者マージして作成。開発側のファイル全体で本番を置き換える方式ではない。
+
+          ## Database（別工程）
+          - database/quest_security_hardening.sql: サーバー側の日付検証と問題セット生成、回答処理、プロフィール直接参照の権限制御、月間ランキングの未来日除外。
+          - 上記SQLはテスト用PostgreSQL 17で成功。本番共有Supabaseには未適用。
+          EOF
+
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          root = pathlib.Path("package/kredo-quest-production-patch")
+          manifest = {
+            "package": "kredo-quest-production-patch",
+            "created_at": "2026-12-26",
+            "production_repository": "hogetsu-kogyo/kredo-quest",
+            "production_branch": "main",
+            "production_sha": subprocess.check_output(["git","-C","production","rev-parse","HEAD"],text=True).strip(),
+            "development_repository": "yoshikahayashi-net/kredo-quest",
+            "development_branch": "fix/quest-security-localization-20261226",
+            "development_sha": subprocess.check_output(["git","-C","source","rev-parse","HEAD"],text=True).strip(),
+            "development_base_sha": subprocess.check_output(["git","-C","development-base","rev-parse","HEAD"],text=True).strip(),
+            "database_sql_is_automatic": False,
+            "web_files": sorted(p.relative_to(root).as_posix() for p in (root/"web").rglob("*") if p.is_file()),
+          }
+          (root/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          sums=[]
+          for p in sorted(root.rglob("*")):
+            if p.is_file() and p.name != "SHA256SUMS":
+              sums.append(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(root).as_posix()}")
+          (root/"SHA256SUMS").write_text("\n".join(sums)+"\n",encoding="utf-8")
+          PY
+
+      - name: Validate archive contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f package/kredo-quest-production-patch/web/index.html
+          test -f package/kredo-quest-production-patch/web/i18n.js
+          test -f package/kredo-quest-production-patch/web/badge-collection.js
+          test -f package/kredo-quest-production-patch/database/quest_security_hardening.sql
+          ! find package/kredo-quest-production-patch -type f | grep -E '(^|/)(tests|node_modules|\.env)(/|$)|service_role|\.pem$|\.key$'
+          ! grep -R -nE '<<<<<<< |>>>>>>> ' package/kredo-quest-production-patch
+          node --check package/kredo-quest-production-patch/web/i18n.js
+          node --check package/kredo-quest-production-patch/web/badge-collection.js
+          node --check package/kredo-quest-production-patch/web/quiz-submissions.js
+          node --check package/kredo-quest-production-patch/web/redemption-tracker.js
+          cd package
+          zip -qr kredo-quest-production-patch-20261226.zip kredo-quest-production-patch
+          unzip -t kredo-quest-production-patch-20261226.zip
+          sha256sum kredo-quest-production-patch-20261226.zip
+          unzip -l kredo-quest-production-patch-20261226.zip
+
+      - name: Upload production deployment ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: kredo-quest-production-patch-20261226
+          path: package/kredo-quest-production-patch-20261226.zip
+          if-no-files-found: error
+          retention-days: 30
