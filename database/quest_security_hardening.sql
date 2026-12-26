@@ -95,9 +95,9 @@ BEGIN
     FROM picks
     WHERE depth = 5
       AND (SELECT count(DISTINCT option_value)
-           FROM unnest(correct_options) AS option_value) = 4
+           FROM unnest(correct_options) AS option_rows(option_value)) = 4
       AND (SELECT count(*)
-           FROM unnest(correct_options) AS option_value
+           FROM unnest(correct_options) AS option_rows(option_value)
            WHERE option_value = 1) = 1
   )
   SELECT indices
