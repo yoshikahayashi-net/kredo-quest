@@ -17,17 +17,35 @@ CREATE TABLE IF NOT EXISTS private.kredo_daily_question_sets (
 ALTER TABLE private.kredo_daily_question_sets ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.kredo_daily_question_sets FROM anon, authenticated;
 
--- Seed yesterday's known public daily set when all recorded sessions agree on one set.
+-- Preserve the already-issued daily question set for today and yesterday when
+-- every existing session on that date agrees. This prevents a mid-day rollout
+-- from giving new starters a different set than users who already started.
+WITH seed_dates(quest_date) AS (
+  VALUES
+    ((timezone('Asia/Tokyo', now()))::date - 1),
+    ((timezone('Asia/Tokyo', now()))::date)
+),
+consistent_sets AS (
+  SELECT d.quest_date
+  FROM seed_dates AS d
+  WHERE EXISTS (
+    SELECT 1 FROM public.kredo_quest_sessions AS s
+    WHERE s.quest_date = d.quest_date
+  )
+    AND (
+      SELECT count(DISTINCT s2.question_indices)
+      FROM public.kredo_quest_sessions AS s2
+      WHERE s2.quest_date = d.quest_date
+    ) = 1
+)
 INSERT INTO private.kredo_daily_question_sets (quest_date, question_indices)
-SELECT s.quest_date, s.question_indices
-FROM public.kredo_quest_sessions AS s
-WHERE s.quest_date = (timezone('Asia/Tokyo', now()))::date - 1
-  AND (
-    SELECT count(DISTINCT s2.question_indices)
-    FROM public.kredo_quest_sessions AS s2
-    WHERE s2.quest_date = s.quest_date
-  ) = 1
-LIMIT 1
+SELECT c.quest_date, (
+  SELECT s3.question_indices
+  FROM public.kredo_quest_sessions AS s3
+  WHERE s3.quest_date = c.quest_date
+  LIMIT 1
+)
+FROM consistent_sets AS c
 ON CONFLICT (quest_date) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION private.kredo_assert_today_quest_date(p_quest_date date)
