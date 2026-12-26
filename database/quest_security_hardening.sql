@@ -255,7 +255,7 @@ CREATE OR REPLACE FUNCTION public.kredo_start_or_resume_quest(
 )
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path TO ''
 AS $function$
 BEGIN
