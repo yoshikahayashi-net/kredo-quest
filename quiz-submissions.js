@@ -11,6 +11,11 @@
   var cachedSubmissions = [];
 
   function byId(id){ return document.getElementById(id); }
+  function translate(value){
+    return typeof window.kredoTranslateDynamic === 'function'
+      ? window.kredoTranslateDynamic(value)
+      : String(value == null ? '' : value);
+  }
   function currentClient(){
     try { return typeof supabaseClient !== 'undefined' ? supabaseClient : null; }
     catch(e){ return null; }
@@ -22,7 +27,7 @@
   function setMessage(message,type){
     var box=byId('quizSubmissionMessage');
     if(!box)return;
-    box.textContent=message||'';
+    box.textContent=translate(message||'');
     box.className='quiz-submission-message'+(message?' show '+(type||'info'):'');
   }
   function makeSubmissionKey(){
@@ -35,22 +40,22 @@
     return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
   }
   function formatDate(value){
-    if(!value)return '日時未設定';
+    if(!value)return translate('日時未設定');
     var date=new Date(value);
-    if(Number.isNaN(date.getTime()))return '日時未設定';
-    return new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(date);
+    if(Number.isNaN(date.getTime()))return translate('日時未設定');
+    return new Intl.DateTimeFormat((localStorage.getItem('kredoLanguage')==='en'?'en-US':localStorage.getItem('kredoLanguage')==='vi'?'vi-VN':'ja-JP'),{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(date);
   }
   function appendText(parent,tag,className,text){
     var el=document.createElement(tag);
     if(className)el.className=className;
-    el.textContent=text==null?'':String(text);
+    el.textContent=translate(text==null?'':String(text));
     parent.appendChild(el);
     return el;
   }
   function makeStatus(status){
     var span=document.createElement('span');
     span.className='quiz-submission-status '+status;
-    span.textContent=STATUS_LABELS[status]||'状態確認中';
+    span.textContent=translate(STATUS_LABELS[status]||'状態確認中');
     return span;
   }
   function renderHistory(target,rows,limit){
@@ -106,7 +111,7 @@
   window.openQuizSubmissionScreen=function(){
     if(!currentPlayerReady()){
       if(typeof openAccount==='function')openAccount();
-      else window.alert('クイズ投稿にはログインが必要です。');
+      else window.alert(translate('クイズ投稿にはログインが必要です。'));
       return;
     }
     if(typeof show==='function')show('quizSubmission');
