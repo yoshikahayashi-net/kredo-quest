@@ -69,6 +69,9 @@ BEGIN
       (5, 'sharing', ARRAY[11,13,16,22,25,26,27]::integer[]),
       (6, 'integrated', ARRAY[17,18]::integer[])
   ),
+  -- These six groups mirror the current fixed game pool (indices 0–27).
+  -- Admin-added questions remain outside the daily pool until explicitly assigned a group.
+  -- Use the protected answer-key table as the source of truth; balance_key is not authoritative.
   eligible AS (
     SELECT g.group_order, q.game_index, k.correct_option
     FROM groups AS g
