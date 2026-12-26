@@ -1047,7 +1047,7 @@ body{display:flex;justify-content:center}
     <div class="import-sheet" onclick="event.stopPropagation()">
       <div class="import-head"><strong>📥 クイズ取り込み</strong><button class="import-close" onclick="closeImport()">閉じる</button></div>
       <div class="import-field"><label>1. JSON / CSVファイル</label><input id="quizFile" class="import-file" type="file" accept=".json,.csv,text/csv,application/json"></div>
-      <div class="import-field"><label>2. 直接貼り付けてもOK</label><textarea id="quizImportText" class="import-text" placeholder='JSON例：[{"level":"初級","chapter":"クレド①","question":"…","scene":"…","art":"💬","choices":["A","B","C","D"],"answer":1,"explain":"…","credo":"…"}]'></textarea></div>
+      <div class="import-field"><label>2. 直接貼り付けてもOK</label><textarea id="quizImportText" class="import-text" placeholder='JSON例：[{"level":"初級","chapter":"クレド①","question":"…","scene":"…","art":"💬","choices":["A","B","C","D"],"explain":"…","credo":"…"}]'></textarea></div>
       <div class="import-field"><label>取り込み方法</label><select id="importMode" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff"><option value="append">既存クイズに追加</option><option value="replace">クイズを入れ替える</option></select></div><div class="import-buttons"><button class="import-primary" onclick="importQuizData()">クイズを取り込む</button><button class="import-secondary" onclick="loadImportExample()">サンプルを表示</button></div>
       <div id="importStatus" class="import-status"></div>
     </div>
@@ -1881,8 +1881,12 @@ function renderSavedQuestionAnswer(answerRecord){
   const questionIndex=questSession.question_indices[current];
   const selectedLegacy=Number(answerRecord.selected),good=Boolean(answerRecord.correct);
   const selectedCurrent=fromLegacyChoiceIndex(questionIndex,selectedLegacy);
-  const answerHasClientKey=q.answer!==null&&q.answer!==undefined&&Number.isInteger(Number(q.answer));
-  const correctIndex=answerHasClientKey?Number(q.answer):Number(answerRecord.correct_option);
+  const correctIndex=Number(answerRecord.correct_option);
+  if(!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>3){
+    console.error('Server answer key missing from saved quest answer',answerRecord);
+    showToast('正解情報を取得できませんでした。ページを再読み込みしてください。');
+    return;
+  }
   const correctDisplay=order.indexOf(correctIndex);
   const selectedDisplay=order.indexOf(selectedCurrent);
   btns.forEach((b,j)=>{
@@ -2230,16 +2234,16 @@ function renderLibrary(){
 }
 function openQuestionEditor(index=-1){
   editingIndex=index;document.getElementById('editorTitle').textContent=index<0?'📝 クイズを追加':'✏ クイズを編集';
-  const q=index>=0?questions[index]:{level:'初級',chapter:'クレド',question:'',scene:'',art:'💬',choices:['','','',''],answer:0,explain:'',credo:''};
+  const q=index>=0?questions[index]:{level:'初級',chapter:'クレド',question:'',scene:'',art:'💬',choices:['','','',''],answer:null,explain:'',credo:''};
   document.getElementById('editLevel').value=q.level||'初級';document.getElementById('editChapter').value=q.chapter||'';document.getElementById('editQuestion').value=q.question||'';document.getElementById('editScene').value=q.scene||'';
   ['A','B','C','D'].forEach((l,i)=>document.getElementById('edit'+l).value=(q.choices&&q.choices[i])||'');
-  document.getElementById('editAnswer').value=String(Number(q.answer)||0);document.getElementById('editArt').value=q.art||'💬';document.getElementById('editExplain').value=q.explain||'';document.getElementById('editCredo').value=q.credo||'';
+  document.getElementById('editAnswer').value=q.answer===null||q.answer===undefined?'':String(q.answer);document.getElementById('editArt').value=q.art||'💬';document.getElementById('editExplain').value=q.explain||'';document.getElementById('editCredo').value=q.credo||'';
   document.getElementById('editorPanel').classList.add('open');
 }
 function closeQuestionEditor(e){if(!e||e.target.id==='editorPanel')document.getElementById('editorPanel').classList.remove('open')}
 function saveQuestionEditor(){
   try {
-  const q=normalizeQuestion({level:document.getElementById('editLevel').value,chapter:document.getElementById('editChapter').value,question:document.getElementById('editQuestion').value,scene:document.getElementById('editScene').value,art:document.getElementById('editArt').value,choices:['A','B','C','D'].map(l=>document.getElementById('edit'+l).value),answer:Number(document.getElementById('editAnswer').value),explain:document.getElementById('editExplain').value,credo:document.getElementById('editCredo').value},editingIndex<0?questions.length:editingIndex);
+  const q=normalizeQuestion({level:document.getElementById('editLevel').value,chapter:document.getElementById('editChapter').value,question:document.getElementById('editQuestion').value,scene:document.getElementById('editScene').value,art:document.getElementById('editArt').value,choices:['A','B','C','D'].map(l=>document.getElementById('edit'+l).value),answer:document.getElementById('editAnswer').value.trim()===''?null:Number(document.getElementById('editAnswer').value),explain:document.getElementById('editExplain').value,credo:document.getElementById('editCredo').value},editingIndex<0?questions.length:editingIndex);
   if(!q.question.trim()||!q.explain.trim()||!q.credo.trim())throw new Error('問題文・解説・関連クレドを入力してください');
   if(editingIndex<0)questions.push(q);else questions[editingIndex]=q;
   localStorage.setItem('kredoQuestions',JSON.stringify(questions));renderLibrary();updateProfile();closeQuestionEditor();showToast(editingIndex<0?'📝 1問追加しました':'✏ クイズを更新しました');
@@ -2251,12 +2255,12 @@ function exportQuestions(){const blob=new Blob([JSON.stringify(questions,null,2)
 function openMyPage(){show('mypage');renderLibrary();loadCustomization()}
 function openImport(){document.getElementById('importPanel').classList.add('open');document.getElementById('importStatus').style.display='none'}
 function closeImport(e){if(!e||e.target.id==='importPanel')document.getElementById('importPanel').classList.remove('open')}
-function normalizeQuestion(q,index){if(!q||typeof q!=='object')throw new Error(`${index+1}問目がオブジェクトではありません`);const choices=Array.isArray(q.choices)?q.choices.map(String):[q.A,q.B,q.C,q.D].map(v=>v==null?'':String(v));if(choices.length!==4||choices.some(v=>!v.trim()))throw new Error(`${index+1}問目の選択肢が4つ揃っていません`);const answer=Number(q.answer);if(!Number.isInteger(answer)||answer<0||answer>3)throw new Error(`${index+1}問目のanswerは0〜3で指定してください`);return{level:String(q.level||'初級'),chapter:String(q.chapter||'クレド'),question:String(q.question||''),scene:String(q.scene||''),art:String(q.art||'💬'),choices,answer,explain:String(q.explain||''),credo:String(q.credo||'')};}
+function normalizeQuestion(q,index){if(!q||typeof q!=='object')throw new Error(`${index+1}問目がオブジェクトではありません`);const choices=Array.isArray(q.choices)?q.choices.map(String):[q.A,q.B,q.C,q.D].map(v=>v==null?'':String(v));if(choices.length!==4||choices.some(v=>!v.trim()))throw new Error(`${index+1}問目の選択肢が4つ揃っていません`);const answer=q.answer===null||q.answer===undefined||q.answer===''?null:Number(q.answer);if(answer!==null&&(!Number.isInteger(answer)||answer<0||answer>3))throw new Error(`${index+1}問目のanswerは0〜3で指定してください`);return{level:String(q.level||'初級'),chapter:String(q.chapter||'クレド'),question:String(q.question||''),scene:String(q.scene||''),art:String(q.art||'💬'),choices,answer,explain:String(q.explain||''),credo:String(q.credo||'')};}
 function parseCSV(text){const rows=[];let row=[],cell='',quote=false;for(let i=0;i<text.length;i++){const ch=text[i],next=text[i+1];if(quote){if(ch==='"'&&next==='"'){cell+='"';i++;}else if(ch==='"'){quote=false}else{cell+=ch}}else{if(ch==='"')quote=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);rows.push(row);row=[];cell=''}else if(ch!=='\r'){cell+=ch}}}if(cell||row.length){row.push(cell);rows.push(row)}if(!rows.length)return[];const h=rows[0].map(x=>x.trim());return rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>{const o={};h.forEach((k,i)=>o[k]=r[i]??'');o.choices=[o.A,o.B,o.C,o.D];o.answer=Number(o.answer);return o;});}
 function importQuizData(){const txt=document.getElementById('quizImportText').value.trim();const file=document.getElementById('quizFile').files[0];if(!txt&&!file){setImportStatus('JSON/CSVをファイル選択するか、貼り付けてください。',true);return}if(file){const reader=new FileReader();reader.onload=()=>applyImportedText(reader.result,file.name);reader.readAsText(file,'UTF-8')}else{applyImportedText(txt,'貼り付けデータ')}}
 function applyImportedText(raw,name){try{let parsed;if(String(name).toLowerCase().endsWith('.csv')||raw.trim().startsWith('level,chapter,question'))parsed=parseCSV(raw);else parsed=JSON.parse(raw);if(!Array.isArray(parsed))throw new Error('配列形式のデータが必要です');const normalized=parsed.map(normalizeQuestion);const mode=document.getElementById('importMode')?.value||'append';questions=mode==='replace'?normalized:questions.concat(normalized);current=0;localStorage.setItem('kredoQuestions',JSON.stringify(questions));updateProfile();renderLibrary();setImportStatus(`${normalized.length}問を${mode==='replace'?'入れ替え':'追加'}しました。現在${questions.length}問です。`,false);showToast(`📥 ${normalized.length}問 取り込み完了`);setTimeout(()=>closeImport(),700)}catch(err){setImportStatus('取り込みに失敗：'+err.message,true)}}
 function setImportStatus(msg,isError){const el=document.getElementById('importStatus');el.textContent=msg;el.style.display='block';el.style.background=isError?'#fff0ed':'#eef8fd';el.style.color=isError?'#a94d3f':'#356276'}
-function loadImportExample(){document.getElementById('quizImportText').value=JSON.stringify([{level:'中級',chapter:'クレド⑥',question:'例題：忙しい中でも次の人が動けるようにするには？',scene:'一言添えるだけで、受け取る人の迷いが減る。',art:'🧭',choices:['急いで結果だけ渡す','背景と次の一歩を添えて渡す','自分の中だけで完結させる','相手が聞いてくるまで待つ'],answer:1,explain:'相手が次に動ける情報までつなぐことがポイントです。',credo:'【サンプル】支えてつなぐ'}],null,2)}
+function loadImportExample(){document.getElementById('quizImportText').value=JSON.stringify([{level:'中級',chapter:'クレド⑥',question:'例題：忙しい中でも次の人が動けるようにするには？',scene:'一言添えるだけで、受け取る人の迷いが減る。',art:'🧭',choices:['急いで結果だけ渡す','背景と次の一歩を添えて渡す','自分の中だけで完結させる','相手が聞いてくるまで待つ'],explain:'相手が次に動ける情報までつなぐことがポイントです。',credo:'【サンプル】支えてつなぐ'}],null,2)}
 function resetQuestions(){questions=JSON.parse(JSON.stringify(DEMO_QUESTIONS));localStorage.setItem('kredoQuestions',JSON.stringify(questions));updateProfile();renderLibrary();showToast('🔄 初期問題バンクに戻しました')}
 
 function monthlyKey(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
