@@ -1,0 +1,63 @@
+name: Validate Kredo Quest SQL migration
+
+on:
+  push:
+    branches:
+      - fix/quest-security-localization-20261226
+    paths:
+      - "database/quest_security_hardening.sql"
+      - "tests/sql/**"
+      - ".github/workflows/validate-quest-security-sql.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-17-validation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+
+      - name: Create disposable test database
+        shell: bash
+        run: |
+          set -euo pipefail
+          PG_CONTAINER="$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /^postgres:17$/ {print $1; exit}')"
+          test -n "$PG_CONTAINER"
+          docker exec "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE kredo_test;"
+
+      - name: Build minimal Supabase-like test fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          PG_CONTAINER="$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /^postgres:17$/ {print $1; exit}')"
+          docker exec -i "$PG_CONTAINER" psql -U postgres -d kredo_test -v ON_ERROR_STOP=1 < tests/sql/bootstrap.sql
+
+      - name: Execute security hardening migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          PG_CONTAINER="$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /^postgres:17$/ {print $1; exit}')"
+          docker exec -i "$PG_CONTAINER" psql -U postgres -d kredo_test -v ON_ERROR_STOP=1 < database/quest_security_hardening.sql
+
+      - name: Run quest, points, privacy and compatibility assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          PG_CONTAINER="$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /^postgres:17$/ {print $1; exit}')"
+          docker exec -i "$PG_CONTAINER" psql -U postgres -d kredo_test -v ON_ERROR_STOP=1 < tests/sql/assertions.sql
