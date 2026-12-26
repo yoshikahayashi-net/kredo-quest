@@ -85,10 +85,10 @@
     var count=byId('quizSubmissionSummaryCount');
     var latest=byId('quizSubmissionSummaryLatest');
     var items=Array.isArray(rows)?rows:[];
-    if(count)count.textContent='投稿 '+items.length+' 件';
+    if(count)count.textContent=translate('投稿 ')+items.length+translate(' 件');
     if(latest){
       latest.textContent=items.length
-        ? '最新の投稿：'+(STATUS_LABELS[items[0].status]||'確認中')+'｜'+formatDate(items[0].created_at)
+        ? translate('最新の投稿：')+translate(STATUS_LABELS[items[0].status]||'確認中')+'｜'+formatDate(items[0].created_at)
         : '投稿後の審査状況をここで確認できます。';
     }
     renderHistory(byId('quizSubmissionSummaryRecent'),items,2);
@@ -192,7 +192,7 @@
     if(currentPlayerReady()){
       loadMyQuizSubmissions().catch(function(error){
         var latest=byId('quizSubmissionSummaryLatest');
-        if(latest)latest.textContent='投稿履歴を読み込めませんでした。';
+        if(latest)latest.textContent=translate('投稿履歴を読み込めませんでした。');
         console.warn('Quiz submission history could not be loaded:',error);
       });
     }else{
