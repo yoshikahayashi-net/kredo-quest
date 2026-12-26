@@ -331,7 +331,8 @@ BEGIN
   IF p_quest_date IS DISTINCT FROM v_today THEN
     RAISE EXCEPTION 'invalid_quest_date' USING ERRCODE = '22023';
   END IF;
-  IF p_question_number NOT BETWEEN 0 AND 4 OR p_selected_option NOT BETWEEN 0 AND 3 THEN
+  IF p_question_number IS NULL OR p_question_number NOT BETWEEN 0 AND 4
+     OR p_selected_option IS NULL OR p_selected_option NOT BETWEEN 0 AND 3 THEN
     RAISE EXCEPTION 'invalid_answer' USING ERRCODE = '22023';
   END IF;
 
@@ -401,7 +402,7 @@ BEGIN
   IF p_quest_date IS DISTINCT FROM v_today THEN
     RAISE EXCEPTION 'invalid_quest_date' USING ERRCODE = '22023';
   END IF;
-  IF p_selected_option NOT BETWEEN 0 AND 3 THEN
+  IF p_selected_option IS NULL OR p_selected_option NOT BETWEEN 0 AND 3 THEN
     RAISE EXCEPTION 'invalid_boss_answer' USING ERRCODE = '22023';
   END IF;
 
@@ -452,7 +453,7 @@ BEGIN
   IF p_quest_date IS DISTINCT FROM v_today THEN
     RAISE EXCEPTION 'invalid_quest_date' USING ERRCODE = '22023';
   END IF;
-  IF p_question_number NOT BETWEEN 0 AND 4 THEN
+  IF p_question_number IS NULL OR p_question_number NOT BETWEEN 0 AND 4 THEN
     RAISE EXCEPTION 'invalid_question_position' USING ERRCODE = '22023';
   END IF;
 
