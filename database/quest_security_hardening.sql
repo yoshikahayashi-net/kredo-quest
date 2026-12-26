@@ -652,3 +652,49 @@ DROP POLICY IF EXISTS profiles_update_own_display_name ON public.profiles;
 REVOKE SELECT (id, display_name, total_points, updated_at)
   ON TABLE public.profiles FROM anon;
 REVOKE SELECT ON TABLE public.profiles FROM anon;
+
+-- Replace row-by-row auth.uid() calls with initplan-friendly scalar subqueries.
+-- Access rules stay the same; this addresses the current Auth RLS initialization-plan warnings.
+DROP POLICY IF EXISTS attempts_select_own ON public.quiz_attempts;
+CREATE POLICY attempts_select_own
+  ON public.quiz_attempts
+  FOR SELECT
+  TO public
+  USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can read own customization" ON public.player_customizations;
+CREATE POLICY "Users can read own customization"
+  ON public.player_customizations
+  FOR SELECT
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can insert own customization" ON public.player_customizations;
+CREATE POLICY "Users can insert own customization"
+  ON public.player_customizations
+  FOR INSERT
+  TO authenticated
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can update own customization" ON public.player_customizations;
+CREATE POLICY "Users can update own customization"
+  ON public.player_customizations
+  FOR UPDATE
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id)
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can read own reward redemptions" ON public.kredo_reward_redemptions;
+CREATE POLICY "Users can read own reward redemptions"
+  ON public.kredo_reward_redemptions
+  FOR SELECT
+  TO authenticated
+  USING ((SELECT auth.uid()) IS NOT NULL AND (SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can read own point adjustments" ON public.kredo_admin_point_adjustments;
+CREATE POLICY "Users can read own point adjustments"
+  ON public.kredo_admin_point_adjustments
+  FOR SELECT
+  TO authenticated
+  USING ((SELECT auth.uid()) IS NOT NULL AND (SELECT auth.uid()) = user_id);
+
