@@ -399,11 +399,12 @@ function applyQuizTranslation(){
   const guestUngraded=!!(savedAnswer?.ungraded&&typeof isAuthenticatedPlayer==='function'&&!isAuthenticatedPlayer());
   if(l!=='ja'&&!t&&!guestUngraded)return;
 
-  const level=l==='ja'?q.level:(CREDO_TRANSLATIONS[l].levels[q.level]||q.level);
-  const chapter=l==='ja'?q.chapter:(CREDO_TRANSLATIONS[l].chapters[q.chapter]||q.chapter);
-  const question=l==='ja'?q.question:t.q;
-  const scene=l==='ja'?q.scene:t.s;
-  const choices=l==='ja'?q.choices:t.c;
+  const useQuestionTranslation=l!=='ja'&&!!t;
+  const level=useQuestionTranslation?(CREDO_TRANSLATIONS[l].levels[q.level]||q.level):q.level;
+  const chapter=useQuestionTranslation?(CREDO_TRANSLATIONS[l].chapters[q.chapter]||q.chapter):q.chapter;
+  const question=useQuestionTranslation?t.q:q.question;
+  const scene=useQuestionTranslation?t.s:q.scene;
+  const choices=useQuestionTranslation?t.c:q.choices;
 
   const qCount=document.getElementById('qCount'); if(qCount)qCount.textContent=(current+1)+' / '+(questQuestions.length+1);
   const levelTag=document.getElementById('levelTag'); if(levelTag)levelTag.textContent=level;
