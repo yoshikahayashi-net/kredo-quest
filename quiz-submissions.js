@@ -48,9 +48,12 @@
   function appendText(parent,tag,className,text){
     var el=document.createElement(tag);
     if(className)el.className=className;
-    el.textContent=translate(text==null?'':String(text));
+    el.textContent=String(text==null?'':text);
     parent.appendChild(el);
     return el;
+  }
+  function appendLabel(parent,tag,className,text){
+    return appendText(parent,tag,className,translate(text));
   }
   function makeStatus(status){
     var span=document.createElement('span');
@@ -64,7 +67,7 @@
     var items=Array.isArray(rows)?rows:[];
     if(limit)items=items.slice(0,limit);
     if(!items.length){
-      appendText(target,'div','quiz-submission-history-meta','まだクイズ投稿はありません。');
+      appendLabel(target,'div','quiz-submission-history-meta','まだクイズ投稿はありません。');
       return;
     }
     items.forEach(function(item){
@@ -72,12 +75,12 @@
       card.className='quiz-submission-history-item';
       var top=document.createElement('div');
       top.className='quiz-submission-history-top';
-      appendText(top,'strong','',item.question||'問題文なし');
+      appendText(top,'strong','',item.question||translate('問題文なし'));
       top.appendChild(makeStatus(item.status));
       card.appendChild(top);
       var choiceText=item.choices&&item.choices.length===4?'4択あり（+'+(Number(item.points_awarded)||2)+'pt）':'4択なし（+2pt）';
-      appendText(card,'div','quiz-submission-history-meta',formatDate(item.created_at)+'｜'+(item.credo_item||'クレド未設定')+'｜'+choiceText);
-      if(item.review_comment)appendText(card,'div','quiz-submission-history-comment','審査コメント：'+item.review_comment);
+      appendText(card,'div','quiz-submission-history-meta',formatDate(item.created_at)+'｜'+(item.credo_item||translate('クレド未設定'))+'｜'+translate(choiceText));
+      if(item.review_comment){var comment=appendText(card,'div','quiz-submission-history-comment',translate('審査コメント：')+item.review_comment);}
       target.appendChild(card);
     });
   }
