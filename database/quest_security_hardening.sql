@@ -79,25 +79,11 @@ DECLARE
   v_indices integer[];
 BEGIN
   WITH RECURSIVE
-  groups(group_order, group_key, game_indices) AS (
-    VALUES
-      (1, 'foundation', ARRAY[0,4,7,8]::integer[]),
-      (2, 'customer', ARRAY[1,14,19]::integer[]),
-      (3, 'support', ARRAY[2,12,15,20,23,24]::integer[]),
-      (4, 'improvement', ARRAY[3,5,6,9,10,21]::integer[]),
-      (5, 'sharing', ARRAY[11,13,16,22,25,26,27]::integer[]),
-      (6, 'integrated', ARRAY[17,18]::integer[])
-  ),
-  -- These six groups mirror the current fixed game pool (indices 0–27).
-  -- Admin-added questions remain outside the daily pool until explicitly assigned a group.
-  -- Use the protected answer-key table as the source of truth; balance_key is not authoritative.
+  -- Keep the six original themes and the legacy handling for admin-added questions.
   eligible AS (
     SELECT
-      g.group_order,
       q.game_index,
       CASE
-        -- Convert the stored legacy answer index to the visible A-D position.
-        -- This mirrors questLegacyChoiceMap / fromLegacyChoiceIndex in index.html.
         WHEN q.game_index IN (0, 5, 9, 11, 19, 27) THEN
           CASE k.correct_option
             WHEN 0 THEN 0 WHEN 1 THEN 1 WHEN 2 THEN 3 WHEN 3 THEN 2
@@ -110,15 +96,32 @@ BEGIN
           CASE k.correct_option
             WHEN 0 THEN 0 WHEN 1 THEN 2 WHEN 2 THEN 1 WHEN 3 THEN 3
           END
-        ELSE k.correct_option
-      END AS visible_correct_option
-    FROM groups AS g
-    JOIN public.kredo_questions AS q
-      ON q.game_index = ANY(g.game_indices)
-     AND q.is_active IS TRUE
+        WHEN q.game_index < 28 THEN k.correct_option
+        ELSE q.balance_key::integer
+      END AS visible_correct_option,
+      CASE
+        WHEN q.game_index IN (0, 4, 7, 8) THEN 1
+        WHEN q.game_index IN (1, 14, 19) THEN 2
+        WHEN q.game_index IN (2, 12, 15, 20, 23, 24) THEN 3
+        WHEN q.game_index IN (3, 5, 6, 9, 10, 21) THEN 4
+        WHEN q.game_index IN (11, 13, 16, 22, 25, 26, 27) THEN 5
+        WHEN q.game_index IN (17, 18) THEN 6
+        WHEN coalesce(array_length(q.credo_items, 1), 0) = 1
+             AND q.credo_items[1] = '顧客本位' THEN 2
+        WHEN coalesce(array_length(q.credo_items, 1), 0) = 1
+             AND q.credo_items[1] = '社員重視' THEN 3
+        WHEN coalesce(array_length(q.credo_items, 1), 0) = 1
+             AND q.credo_items[1] = '独自能力' THEN 4
+        WHEN coalesce(array_length(q.credo_items, 1), 0) = 1
+             AND q.credo_items[1] = '社会との調和' THEN 1
+        ELSE 6
+      END AS group_order
+    FROM public.kredo_questions AS q
     JOIN public.kredo_quest_answer_keys AS k
       ON k.question_index = q.game_index
-    WHERE q.balance_key BETWEEN 0 AND 3
+    WHERE q.is_active IS TRUE
+      AND q.game_index >= 0
+      AND q.balance_key BETWEEN 0 AND 3
       AND jsonb_typeof(q.choices) = 'array'
       AND jsonb_array_length(q.choices) = 4
       AND NOT EXISTS (
