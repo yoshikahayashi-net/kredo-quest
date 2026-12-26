@@ -426,7 +426,7 @@
       };
     }
     if(cancel){
-      cancel.textContent = 'いいえ';
+      cancel.textContent = typeof window.kredoTranslateText === 'function' ? window.kredoTranslateText('いいえ') : 'いいえ';
       cancel.onclick = function(){ modal.hidden = true; modal.style.setProperty('display','none','important'); modal.setAttribute('aria-hidden','true'); };
     }
   };
