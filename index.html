@@ -1881,13 +1881,15 @@ function renderSavedQuestionAnswer(answerRecord){
   const questionIndex=questSession.question_indices[current];
   const selectedLegacy=Number(answerRecord.selected),good=Boolean(answerRecord.correct);
   const selectedCurrent=fromLegacyChoiceIndex(questionIndex,selectedLegacy);
-  const correctIndex=Number(answerRecord.correct_option);
-  if(!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>3){
-    console.error('Server answer key missing from saved quest answer',answerRecord);
+  const correctLegacy=Number(answerRecord.correct_option);
+  const correctCurrent=fromLegacyChoiceIndex(questionIndex,correctLegacy);
+  if(!Number.isInteger(correctLegacy)||correctLegacy<0||correctLegacy>3
+     ||!Number.isInteger(correctCurrent)||correctCurrent<0||correctCurrent>3){
+    console.error('Server answer key could not be mapped to the visible option',answerRecord);
     showToast('正解情報を取得できませんでした。ページを再読み込みしてください。');
     return;
   }
-  const correctDisplay=order.indexOf(correctIndex);
+  const correctDisplay=order.indexOf(correctCurrent);
   const selectedDisplay=order.indexOf(selectedCurrent);
   btns.forEach((b,j)=>{
     b.classList.add('disabled');b.disabled=true;b.onclick=null;
