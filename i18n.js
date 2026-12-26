@@ -459,6 +459,7 @@ function setLanguageReal(l){
   if(id==='boss')applyBossTranslation();
   if(id==='result')applyResultTranslation();
   updateLanguageButtons();
+  window.dispatchEvent(new CustomEvent('kredo:languagechange',{detail:{language:l}}));
 }
 
 function applyResultTranslation(){
