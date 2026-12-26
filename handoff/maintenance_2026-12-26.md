@@ -76,3 +76,7 @@
 - 交換モーダルとOK／キャンセルボタンのIDは各1件。現在の交換対象3種類（cafe1、lottery1、lottery2）はサーバーRPCの価格定義と一致。cafe2は画面にカード要素が残るが、読み込み時に非表示にされ、サーバー側の交換対象にも含まれない。
 - 交換ボタンは外部 `redemption-tracker.js` の `window.__pointExchangeClick` が最終的に設定され、確認ダイアログ後に `kredo_redeem_reward` RPCを呼ぶ。残高不足／月間上限／ログイン切れ／景品停止の分岐文言は翻訳辞書に存在。
 - 上記は静的な呼び出し・参照整合性の確認。実際のクリック、ダイアログ表示、RPC成功／失敗のブラウザ実測は未実施。
+
+
+- 交換RPC `kredo_redeem_reward(text)` の現行定義も読み取り確認。サーバー側の交換対象・価格は `cafe1=100pt`、`lottery1=300pt`、`lottery2=500pt` の3種類で、画面側の `redemption-tracker.js` と一致。月2回上限・残高ロック・全額返金時の回数除外もRPC内で処理される。cafe2はサーバー側でも交換不可。
+- PWA参照先 `manifest.webmanifest` と `icons/kredo-quest-192.png` は開発ブランチに存在。クイズ投稿用CSSも存在。
