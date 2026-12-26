@@ -81,7 +81,13 @@ jobs:
               if result.returncode != 0:
                   print(f"THREE-WAY MERGE FAILED: {rel}", file=sys.stderr)
                   print(result.stderr.decode("utf-8", "replace"), file=sys.stderr)
-                  print(result.stdout.decode("utf-8", "replace")[:12000], file=sys.stderr)
+                  conflict_lines = result.stdout.decode("utf-8", "replace").splitlines()
+                  markers = [i for i, line in enumerate(conflict_lines) if line.startswith(("<<<<<<< ", "=======", ">>>>>>> "))]
+                  for i in markers:
+                      lo, hi = max(0, i - 4), min(len(conflict_lines), i + 5)
+                      print(f"CONFLICT_CONTEXT lines {lo+1}-{hi}:")
+                      print("\\n".join(conflict_lines[lo:hi]))
+                  print(f"TOTAL_CONFLICT_MARKERS: {len(markers)}")
                   raise SystemExit(1)
               merged = result.stdout
               if b"<<<<<<< " in merged or b">>>>>>> " in merged:
