@@ -3,6 +3,72 @@
 -- Do not apply to the shared production Supabase project until tested on an isolated schema/database.
 -- It makes server-side JST date/question selection authoritative while retaining a safe
 -- compatibility overload for older clients that still send date/question-index arguments.
+-- All changes are transactional. Preconditions are checked before persistent DDL or DML.
+
+BEGIN;
+
+DO $preflight$
+DECLARE
+  v_today date := (timezone('Asia/Tokyo', now()))::date;
+BEGIN
+  IF to_regclass('public.kredo_quest_sessions') IS NULL
+     OR to_regclass('public.kredo_questions') IS NULL
+     OR to_regclass('public.kredo_quest_answer_keys') IS NULL
+     OR to_regclass('public.profiles') IS NULL THEN
+    RAISE EXCEPTION 'quest_hardening_preflight_missing_required_table';
+  END IF;
+
+  IF to_regprocedure('public.kredo_quest_session_payload(uuid,date)') IS NULL
+     OR to_regprocedure('public.kredo_submit_quest_answer(date,integer,integer)') IS NULL
+     OR to_regprocedure('public.kredo_advance_quest_session(date,integer)') IS NULL
+     OR to_regprocedure('public.kredo_submit_quest_boss_answer(date,integer)') IS NULL
+     OR to_regprocedure('public.kredo_complete_quest_session(date)') IS NULL
+     OR to_regprocedure('public.kredo_monthly_leaderboard()') IS NULL
+     OR to_regprocedure('public.kredo_start_or_resume_quest(date,integer[])') IS NULL THEN
+    RAISE EXCEPTION 'quest_hardening_preflight_missing_expected_rpc';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.kredo_questions AS q
+    LEFT JOIN public.kredo_quest_answer_keys AS k
+      ON k.question_index = q.game_index
+    WHERE q.is_active IS TRUE
+      AND q.game_index >= 0
+      AND (k.question_index IS NULL OR k.correct_option NOT BETWEEN 0 AND 3)
+  ) THEN
+    RAISE EXCEPTION 'quest_hardening_preflight_active_question_key_missing_or_invalid';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.kredo_quest_answer_keys
+    WHERE question_index = -1
+      AND correct_option BETWEEN 0 AND 3
+  ) THEN
+    RAISE EXCEPTION 'quest_hardening_preflight_boss_key_missing_or_invalid';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.kredo_quest_sessions
+    WHERE quest_date IN (v_today - 1, v_today)
+    GROUP BY quest_date
+    HAVING count(DISTINCT question_indices) > 1
+  ) THEN
+    RAISE EXCEPTION 'quest_hardening_preflight_inconsistent_existing_daily_sets';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.kredo_quest_sessions
+    WHERE quest_date IN (v_today - 1, v_today)
+      AND cardinality(question_indices) <> 5
+  ) THEN
+    RAISE EXCEPTION 'quest_hardening_preflight_invalid_existing_daily_set_length';
+  END IF;
+END;
+$preflight$;
 
 CREATE SCHEMA IF NOT EXISTS private;
 
@@ -747,4 +813,6 @@ CREATE POLICY "Users can read own point adjustments"
   FOR SELECT
   TO authenticated
   USING ((SELECT auth.uid()) IS NOT NULL AND (SELECT auth.uid()) = user_id);
+
+COMMIT;
 
