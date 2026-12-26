@@ -297,7 +297,9 @@ function applyQuizTranslation(){
   const q=typeof questQuestions!=='undefined' ? questQuestions[current] : null;
   if(!q)return;
   const t=l==='ja'?null:CREDO_TRANSLATIONS[l]?.q?.[questions.indexOf(q)];
-  if(l!=='ja'&&!t)return;
+  const savedAnswer=typeof questSession!=='undefined'&&questSession?.answers?questSession.answers[String(current)]:null;
+  const guestUngraded=!!(savedAnswer?.ungraded&&typeof isAuthenticatedPlayer==='function'&&!isAuthenticatedPlayer());
+  if(l!=='ja'&&!t&&!guestUngraded)return;
 
   const level=l==='ja'?q.level:(CREDO_TRANSLATIONS[l].levels[q.level]||q.level);
   const chapter=l==='ja'?q.chapter:(CREDO_TRANSLATIONS[l].chapters[q.chapter]||q.chapter);
@@ -324,13 +326,19 @@ function applyQuizTranslation(){
   const feedback=document.getElementById('feedback');
   const isShown=!!(feedback&&feedback.classList.contains('show'));
   if(isShown&&ft&&fb&&credo){
-    const good=feedback.classList.contains('good');
-    const combo=ft.textContent.includes('COMBO');
-    ft.textContent=good
-      ? (combo ? (l==='en'?'🔥 COMBO! Correct!':l==='vi'?'🔥 COMBO! Chính xác!':'🔥 COMBO! 正解！') : (l==='en'?'✅ Correct!':l==='vi'?'✅ Chính xác!':'✅ 正解！'))
-      : (l==='en'?'🤔 Key point':l==='vi'?'🤔 Điểm quan trọng':'🤔 ここがポイント');
-    fb.textContent=l==='ja'?q.explain:t.e;
-    credo.textContent=l==='ja'?q.credo:(CREDO_TRANSLATIONS[l].credo[q.credo]||q.credo);
+    if(guestUngraded){
+      ft.textContent=trText('回答を受け付けました',l);
+      fb.textContent=trText('ゲスト体験では正誤判定を行いません。',l)+' '+trText('ログインすると正誤判定と解説を確認できます。',l);
+      credo.textContent='';
+    }else{
+      const good=feedback.classList.contains('good');
+      const combo=ft.textContent.includes('COMBO');
+      ft.textContent=good
+        ? (combo ? (l==='en'?'🔥 COMBO! Correct!':l==='vi'?'🔥 COMBO! Chính xác!':'🔥 COMBO! 正解！') : (l==='en'?'✅ Correct!':l==='vi'?'✅ Chính xác!':'✅ 正解！'))
+        : (l==='en'?'🤔 Key point':l==='vi'?'🤔 Điểm quan trọng':'🤔 ここがポイント');
+      fb.textContent=l==='ja'?q.explain:t.e;
+      credo.textContent=l==='ja'?q.credo:(CREDO_TRANSLATIONS[l].credo[q.credo]||q.credo);
+    }
   }
 
   const nb=document.getElementById('nextBtn');
@@ -369,11 +377,14 @@ function applyBossTranslation(){
   const result=document.getElementById('bossResult');
   if(result&&result.style.display!=='none'){
     const cleared=typeof bossDone!=='undefined'&&bossDone;
-    result.innerHTML=l==='ja'
-      ?(cleared?'<strong>⚔ PERFECT!</strong><br>状況・影響・関係者を整理して次の判断につなげる。複数のクレドを組み合わせた判断です。':'<strong>もう一度考えてみよう。</strong><br>「自分だけで抱えず、次の判断につなぐ」視点がポイントです。')
-      :(l==='en'
-        ?(cleared?'<strong>⚔ PERFECT!</strong><br>Assess the situation, impact, and people involved, then connect them to the next decision. This combines several Credo ideas.':'<strong>Think about it once more.</strong><br>The key is to avoid carrying the issue alone and connect it to the next decision.')
-        :(cleared?'<strong>⚔ HOÀN HẢO!</strong><br>Xác định tình huống, ảnh hưởng và người liên quan để kết nối với quyết định tiếp theo. Đây là cách kết hợp nhiều Credo.':'<strong>Hãy suy nghĩ thêm một lần nữa.</strong><br>Điểm chính là không ôm vấn đề một mình mà kết nối với quyết định tiếp theo.'));
+    const guestPractice=typeof isAuthenticatedPlayer==='function'&&!isAuthenticatedPlayer()&&typeof questSession!=='undefined'&&questSession?.guest_practice_complete;
+    result.innerHTML=guestPractice
+      ?trText('ゲスト体験ではBOSSの正誤判定を行いません。',l)+' '+trText('ログインすると正誤判定と解説を確認できます。',l)
+      :(l==='ja'
+        ?(cleared?'<strong>⚔ PERFECT!</strong><br>状況・影響・関係者を整理して次の判断につなげる。複数のクレドを組み合わせた判断です。':'<strong>もう一度考えてみよう。</strong><br>「自分だけで抱えず、次の判断につなぐ」視点がポイントです。')
+        :(l==='en'
+          ?(cleared?'<strong>⚔ PERFECT!</strong><br>Assess the situation, impact, and people involved, then connect them to the next decision. This combines several Credo ideas.':'<strong>Think about it once more.</strong><br>The key is to avoid carrying the issue alone and connect it to the next decision.')
+          :(cleared?'<strong>⚔ HOÀN HẢO!</strong><br>Xác định tình huống, ảnh hưởng và người liên quan để kết nối với quyết định tiếp theo. Đây là cách kết hợp nhiều Credo.':'<strong>Hãy suy nghĩ thêm một lần nữa.</strong><br>Điểm chính là không ôm vấn đề một mình mà kết nối với quyết định tiếp theo.')));
   }
 }
 function saveLanguageMeta(){document.documentElement.lang=lang()==='ja'?'ja':lang()==='en'?'en':'vi'}
