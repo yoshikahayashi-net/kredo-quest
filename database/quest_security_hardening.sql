@@ -598,3 +598,32 @@ AS $function$
   LIMIT 50;
 $function$
 
+
+
+-- Profiles: direct table reads are private to the signed-in owner.
+-- The public ranking remains available through kredo_monthly_leaderboard(),
+-- which returns only the leaderboard fields required by the UI.
+DROP POLICY IF EXISTS profiles_select_public ON public.profiles;
+DROP POLICY IF EXISTS profiles_select_own ON public.profiles;
+CREATE POLICY profiles_select_own
+  ON public.profiles
+  FOR SELECT
+  TO authenticated
+  USING ((SELECT auth.uid()) = id);
+
+DROP POLICY IF EXISTS profiles_insert_own ON public.profiles;
+CREATE POLICY profiles_insert_own
+  ON public.profiles
+  FOR INSERT
+  TO authenticated
+  WITH CHECK ((SELECT auth.uid()) = id);
+
+-- profiles_update_own already restricts updates to the caller's own row.
+-- The older public-targeted display-name policy is redundant.
+DROP POLICY IF EXISTS profiles_update_own_display_name ON public.profiles;
+
+-- Remove the existing column-level SELECT grants from anon as well as any
+-- table-level grant. RLS alone is not a substitute for least-privilege grants.
+REVOKE SELECT (id, display_name, total_points, updated_at)
+  ON TABLE public.profiles FROM anon;
+REVOKE SELECT ON TABLE public.profiles FROM anon;
