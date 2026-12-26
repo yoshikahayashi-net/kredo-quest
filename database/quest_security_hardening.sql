@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS private.kredo_daily_question_sets (
 );
 
 ALTER TABLE private.kredo_daily_question_sets ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE private.kredo_daily_question_sets FROM anon, authenticated;
+REVOKE ALL ON TABLE private.kredo_daily_question_sets FROM PUBLIC, anon, authenticated;
 
 -- Preserve the already-issued daily question set for today and yesterday when
 -- every existing session on that date agrees. This prevents a mid-day rollout
@@ -79,6 +79,7 @@ DECLARE
   v_indices integer[];
 BEGIN
   WITH RECURSIVE
+  -- Use protected answer keys as the grading source; balance_key is metadata only.
   -- Keep the six original themes and the legacy handling for admin-added questions.
   eligible AS (
     SELECT
