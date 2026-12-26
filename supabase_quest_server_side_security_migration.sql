@@ -62,13 +62,13 @@ BEGIN
         WHEN q.game_index IN (3,5,6,9,10,21) THEN 4
         WHEN q.game_index IN (11,13,16,22,25,26,27) THEN 5
         WHEN q.game_index IN (17,18) THEN 6
-        WHEN pg_catalog.coalesce(pg_catalog.array_length(q.credo_items,1),0)=1
+        WHEN COALESCE(pg_catalog.array_length(q.credo_items,1),0)=1
              AND q.credo_items[1]='顧客本位' THEN 2
-        WHEN pg_catalog.coalesce(pg_catalog.array_length(q.credo_items,1),0)=1
+        WHEN COALESCE(pg_catalog.array_length(q.credo_items,1),0)=1
              AND q.credo_items[1]='社員重視' THEN 3
-        WHEN pg_catalog.coalesce(pg_catalog.array_length(q.credo_items,1),0)=1
+        WHEN COALESCE(pg_catalog.array_length(q.credo_items,1),0)=1
              AND q.credo_items[1]='独自能力' THEN 4
-        WHEN pg_catalog.coalesce(pg_catalog.array_length(q.credo_items,1),0)=1
+        WHEN COALESCE(pg_catalog.array_length(q.credo_items,1),0)=1
              AND q.credo_items[1]='社会との調和' THEN 1
         ELSE 6
       END AS theme_order
@@ -121,7 +121,7 @@ BEGIN
     FROM valid v
    ORDER BY
      CASE
-       WHEN v.question_indices && pg_catalog.coalesce(v_previous_indices, ARRAY[]::integer[])
+       WHEN v.question_indices && COALESCE(v_previous_indices, ARRAY[]::integer[])
        THEN 1 ELSE 0
      END,
      pg_catalog.md5(p_quest_date::text || ':' || pg_catalog.array_to_string(v.question_indices, ','))
@@ -221,13 +221,13 @@ BEGIN
       'question_indices', pg_catalog.to_jsonb(v_indices),
       'current_question', 5,
       'answers', '{}'::jsonb,
-      'correct_count', pg_catalog.coalesce(v_attempt.correct_count, 0),
+      'correct_count', COALESCE(v_attempt.correct_count, 0),
       'combo', 0,
       'max_combo', 0,
-      'boss_done', pg_catalog.coalesce(v_attempt.boss_cleared, false),
+      'boss_done', COALESCE(v_attempt.boss_cleared, false),
       'boss_attempts', 0,
       'last_boss_option', CASE WHEN v_attempt.boss_cleared THEN 1 ELSE NULL END,
-      'points_awarded', pg_catalog.coalesce(v_attempt.points, 0),
+      'points_awarded', COALESCE(v_attempt.points, 0),
       'guest_practice_complete', false
     );
   END IF;
@@ -300,7 +300,7 @@ BEGIN
 
   UPDATE public.kredo_quest_sessions
      SET answers = pg_catalog.jsonb_set(
-           pg_catalog.coalesce(answers, '{}'::jsonb),
+           COALESCE(answers, '{}'::jsonb),
            ARRAY[v_key],
            pg_catalog.jsonb_build_object(
              'selected',p_selected_option,
@@ -311,7 +311,7 @@ BEGIN
          ),
          correct_count = correct_count + CASE WHEN v_is_correct THEN 1 ELSE 0 END,
          combo = CASE WHEN v_is_correct THEN combo + 1 ELSE 0 END,
-         max_combo = pg_catalog.greatest(max_combo, CASE WHEN v_is_correct THEN combo + 1 ELSE 0 END),
+         max_combo = GREATEST(max_combo, CASE WHEN v_is_correct THEN combo + 1 ELSE 0 END),
          updated_at = pg_catalog.now()
    WHERE user_id = v_user_id AND quest_date = p_quest_date;
 
@@ -478,11 +478,11 @@ BEGIN
   END IF;
 
   IF v_session.status = 'completed' THEN
-    SELECT pg_catalog.coalesce(p.total_points, 0) INTO v_total_points
+    SELECT COALESCE(p.total_points, 0) INTO v_total_points
       FROM public.profiles p WHERE p.id = v_user_id;
     RETURN pg_catalog.jsonb_build_object(
       'recorded', false, 'already_completed', true,
-      'points', v_session.points_awarded, 'total_points', pg_catalog.coalesce(v_total_points, 0),
+      'points', v_session.points_awarded, 'total_points', COALESCE(v_total_points, 0),
       'correct_count', v_session.correct_count, 'total_questions', 6,
       'boss_cleared', v_session.boss_done, 'status', 'completed',
       'is_bonus_day', v_is_bonus_day,
@@ -515,17 +515,17 @@ BEGIN
     SELECT q.points INTO v_existing_points
       FROM public.quiz_attempts q
      WHERE q.user_id = v_user_id AND q.quest_date = p_quest_date;
-    v_earned := pg_catalog.coalesce(v_existing_points, 0);
+    v_earned := COALESCE(v_existing_points, 0);
     v_recorded := false;
   ELSE
-    SELECT pg_catalog.coalesce(u.raw_user_meta_data->>'display_name', 'プレイヤー')
+    SELECT COALESCE(u.raw_user_meta_data->>'display_name', 'プレイヤー')
       INTO v_display_name
       FROM auth.users u WHERE u.id = v_user_id;
 
     INSERT INTO public.profiles (id, display_name, total_points)
-    VALUES (v_user_id, pg_catalog.coalesce(v_display_name, 'プレイヤー'), v_earned)
+    VALUES (v_user_id, COALESCE(v_display_name, 'プレイヤー'), v_earned)
     ON CONFLICT (id) DO UPDATE
-      SET total_points = pg_catalog.coalesce(public.profiles.total_points, 0) + EXCLUDED.total_points,
+      SET total_points = COALESCE(public.profiles.total_points, 0) + EXCLUDED.total_points,
           updated_at = pg_catalog.now();
 
     v_recorded := true;
@@ -538,7 +538,7 @@ BEGIN
          updated_at = pg_catalog.now()
    WHERE user_id = v_user_id AND quest_date = p_quest_date;
 
-  SELECT pg_catalog.coalesce(p.total_points, 0) INTO v_total_points
+  SELECT COALESCE(p.total_points, 0) INTO v_total_points
     FROM public.profiles p WHERE p.id = v_user_id;
 
   RETURN pg_catalog.jsonb_build_object(
@@ -548,7 +548,7 @@ BEGIN
     'is_bonus_day', (v_recorded AND v_is_bonus_day),
     'is_makeup_day', (v_recorded AND v_is_makeup_day),
     'bonus_reason', CASE WHEN v_recorded AND v_is_makeup_day THEN v_reason ELSE NULL END,
-    'total_points', pg_catalog.coalesce(v_total_points, 0),
+    'total_points', COALESCE(v_total_points, 0),
     'correct_count', v_session.correct_count, 'total_questions', 6,
     'boss_cleared', true, 'status', 'completed'
   );
