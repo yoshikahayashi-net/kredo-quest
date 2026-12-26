@@ -1,0 +1,38 @@
+name: Browser smoke test
+
+on:
+  push:
+    branches:
+      - fix/quest-security-localization-20261226
+    paths:
+      - "index.html"
+      - "badge-collection.js"
+      - "quiz-submissions.js"
+      - "i18n.js"
+      - "tests/browser/**"
+      - ".github/workflows/browser-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: npm install --no-save playwright
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run smartphone browser journey
+        run: node tests/browser/smoke.js
