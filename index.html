@@ -1718,6 +1718,11 @@ async function refreshPointBonusBanner(dateKey){
 function getJapanDateKey(){
   return new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
 }
+function updateDailyQuestMeta(key){
+  const normalCount=5;
+  const meta=document.getElementById('dailyQuestMeta');
+  if(meta)meta.textContent=`TODAY'S QUEST｜全${normalCount+1}問（通常${normalCount}問＋BOSS）｜${key}`;
+}
 function buildDailyQuest(){
   const key=getJapanDateKey();
   dailyQuestKey=key;
