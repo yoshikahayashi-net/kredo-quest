@@ -814,5 +814,8 @@ CREATE POLICY "Users can read own point adjustments"
   TO authenticated
   USING ((SELECT auth.uid()) IS NOT NULL AND (SELECT auth.uid()) = user_id);
 
+-- Ask PostgREST to reload its RPC/schema cache after the committed DDL.
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
 
