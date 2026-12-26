@@ -34,5 +34,21 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Start local app server
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/browser/server.js > /tmp/kredo-browser-server.log 2>&1 &
+          echo $! > /tmp/kredo-browser-server.pid
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then
+              echo "Local app server is ready."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/kredo-browser-server.log
+          exit 1
+
       - name: Run smartphone browser journey
         run: node tests/browser/smoke.js
